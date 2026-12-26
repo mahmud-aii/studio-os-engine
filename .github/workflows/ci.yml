@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   validate:
     name: Typecheck, Schema & Unit Tests
@@ -20,6 +23,8 @@ jobs:
         with:
           node-version: "22"
           cache: "pnpm"
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm order:check -- --all-brands
