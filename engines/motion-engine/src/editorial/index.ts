@@ -133,3 +133,37 @@ export {
   type IrisPortalTransitionProps,
   type OpticalDefocusMorphProps,
 } from './EditorialTransitions.js';
+
+export {
+  CHARCOAL_PIVOT,
+  CREAM_TRUST,
+  EDITORIAL_METAPHOR_KARAOKE_DISABLED,
+  EditorialMetaphorStage,
+  resolveMetaphorSurfaceTheme,
+  type EditorialMetaphorBeat,
+  type EditorialMetaphorPreset,
+  type EditorialMetaphorStageProps,
+  type EditorialMetaphorSurface,
+  type EditorialMetaphorSurfaceTheme,
+} from './EditorialMetaphorStage.js';
+
+export {
+  MobileChatPullbackHook,
+  computePullbackCameraState,
+  type MobileChatPullbackCameraState,
+  type MobileChatPullbackHookProps,
+  type MobileChatPullbackVariant,
+} from './MobileChatPullbackHook.js';
+
+export {
+  DualCardBeforeAfterStage,
+  buildSeededSketchCircle,
+  buildSeededSketchHatch,
+  buildSeededSketchLine,
+  buildSeededSketchRect,
+  computeAfterCardFlipState,
+  type AfterCardFlipState,
+  type DualCardBeforeAfterStageProps,
+  type DualCardStageSurface,
+} from './DualCardBeforeAfterStage.js';
+

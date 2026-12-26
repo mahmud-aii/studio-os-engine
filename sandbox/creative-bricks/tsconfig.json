@@ -1,0 +1,17 @@
+{
+  "extends": "../../engines/motion-engine/tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "../../engines/motion-engine",
+    "paths": {
+      "@motion-editorial": ["./src/editorial/index.ts"],
+      "@studio-os/motion-engine/editorial": ["./src/editorial/index.ts"],
+      "@studio-os/shared-fonts": ["../../packages/shared-fonts/index.ts"],
+      "@remotion/bundler": ["./node_modules/@remotion/bundler"],
+      "@remotion/renderer": ["./node_modules/@remotion/renderer"],
+      "remotion": ["./node_modules/remotion"],
+      "react": ["./node_modules/@types/react"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"]
+    }
+  },
+  "include": ["./**/*.ts", "./**/*.tsx"]
+}
