@@ -1,0 +1,38 @@
+{
+  "name": "studio-os-engine",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Open-source programmatic Arabic/RTL visual (@2x Retina) and Remotion 1080x1920 @ 60fps motion rendering engine.",
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "fonts:fetch": "node scripts/fetch-fonts.mjs",
+    "brand:init": "node scripts/brand-init.mjs",
+    "brand:pull": "node scripts/brand-hydrate.mjs",
+    "tts:align": "python3 scripts/cloud-tts-align.py",
+    "media:pull": "node scripts/media-sync.mjs pull",
+    "media:quarantine-superseded": "node scripts/media-sync.mjs quarantine-superseded",
+    "media:push-deliveries": "node scripts/media-sync.mjs push-deliveries",
+    "media:archive-inbox": "node scripts/media-sync.mjs archive-inbox",
+    "hub:build": "node scripts/build-publishing-hub.mjs",
+    "hub:sync": "node scripts/sync-cloud-hub.mjs",
+    "foley:ensure": "node scripts/ensure-tactile-foley.mjs",
+    "queue:validate": "node scripts/queue-validate.mjs",
+    "order:check": "node scripts/order-check.mjs",
+    "qa:preview": "node scripts/qa-preview.mjs",
+    "render:visual": "pnpm --filter @studio-os/visual-engine run render",
+    "render:motion": "pnpm --filter @studio-os/motion-engine run render",
+    "test": "node --test scripts/tests/*.test.mjs",
+    "typecheck": "pnpm -r run typecheck"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "5.9.3"
+  }
+}

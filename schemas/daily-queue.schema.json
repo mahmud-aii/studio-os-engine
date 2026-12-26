@@ -1,0 +1,495 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://studio-os.local/schemas/daily-queue.schema.json",
+  "title": "DailyFactoryQueue",
+  "description": "Nightly multi-brand factory contract for Studio-OS-Drive/01-INBOX/queue/pending/daily-YYYY-MM-DD.json (single brand or multi-brand queues[] up to 30 reels @ 60fps + 70 @2x posts/day).",
+  "oneOf": [
+    { "$ref": "#/$defs/singleBrandQueue" },
+    { "$ref": "#/$defs/multiBrandQueue" }
+  ],
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-_]*$"
+    },
+    "brandSlug": {
+      "type": "string",
+      "pattern": "^(_demo|_template|[a-z0-9]+(-[a-z0-9]+)*)$"
+    },
+    "divisionSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "localeCode": {
+      "type": "string",
+      "enum": ["ar", "tr", "en", "fa", "ps"]
+    },
+    "isoDate": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+    },
+    "deliveryMonth": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+    },
+    "batchCode": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,7}$"
+    },
+    "rangeCode": {
+      "type": "string",
+      "pattern": "^[A-Z]\\d{2}(-\\d{2})?$"
+    },
+    "topicSlug": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 12,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "reelCode": {
+      "type": "string",
+      "pattern": "^R\\d{2,3}$"
+    },
+    "reelItemSlug": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "themeVariant": {
+      "type": "string",
+      "enum": ["dark", "light", "brand"]
+    },
+    "hubTheme": {
+      "type": "string",
+      "enum": ["dark", "light"]
+    },
+    "platformName": {
+      "type": "string",
+      "enum": ["instagram", "facebook", "linkedin", "tiktok"]
+    },
+    "platformsList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/platformName" }
+    },
+    "plateRef": {
+      "type": "string",
+      "description": "Catalog plate ID/baseName from brands/<brand>/media-catalog.json (e.g. 'demo_arch_01', 'r05_1') or an archive filename/path in 03-ARCHIVE/images/ (e.g. 'hero_vault.png' or 'images/demo_arch_01.jpg').",
+      "minLength": 2,
+      "maxLength": 120,
+      "pattern": "^(?!.*\\.\\.)[a-zA-Z0-9._/-]+$"
+    },
+    "iconName": {
+      "type": "string",
+      "enum": [
+        "shield",
+        "globe",
+        "sparkles",
+        "layers",
+        "chart",
+        "compass",
+        "check",
+        "clock",
+        "cpu",
+        "building",
+        "scale",
+        "file-check",
+        "zap",
+        "lock",
+        "users",
+        "trend-up",
+        "award",
+        "target"
+      ]
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "label"],
+      "properties": {
+        "value": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "delta": { "type": "string" },
+        "unit": { "type": "string" }
+      }
+    },
+    "bentoCell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "body": { "type": "string" },
+        "value": { "type": "string" },
+        "tag": { "type": "string" },
+        "icon": { "$ref": "#/$defs/iconName" },
+        "span": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "accent": { "type": "boolean" }
+      }
+    },
+    "comparisonRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "standard", "benchmark"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "standard": { "type": "string", "minLength": 1 },
+        "benchmark": { "type": "string", "minLength": 1 }
+      }
+    },
+    "roadmapStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "step": { "type": "string" },
+        "title": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" },
+        "icon": { "$ref": "#/$defs/iconName" }
+      }
+    },
+    "visualSingleOrder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "format", "headline"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "kind": {
+          "type": "string",
+          "enum": ["single", "editorial-luxury", "saas-showcase", "infographic-bento"]
+        },
+        "format": {
+          "type": "string",
+          "enum": ["post-portrait", "post-square", "story"]
+        },
+        "template": {
+          "type": "string",
+          "enum": [
+            "editorial-luxury",
+            "saas-showcase",
+            "infographic-bento",
+            "editorial-statement",
+            "metric-spotlight",
+            "split-feature",
+            "announcement"
+          ]
+        },
+        "division": { "$ref": "#/$defs/divisionSlug" },
+        "locale": { "$ref": "#/$defs/localeCode" },
+        "themeVariant": { "$ref": "#/$defs/themeVariant" },
+        "theme": { "$ref": "#/$defs/hubTheme" },
+        "archivePlate": { "$ref": "#/$defs/plateRef" },
+        "plateOffsetY": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "eyebrow": { "type": "string" },
+        "headline": { "type": "string", "minLength": 1 },
+        "subheadline": { "type": "string" },
+        "body": { "type": "string" },
+        "pullQuote": { "type": "string" },
+        "issueCode": { "type": "string" },
+        "tag": { "type": "string" },
+        "metric": { "$ref": "#/$defs/metric" },
+        "metrics": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/metric" }
+        },
+        "highlights": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "bentoVariant": {
+          "type": "string",
+          "enum": ["grid", "roadmap", "comparison", "hybrid"]
+        },
+        "bentoCells": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/bentoCell" }
+        },
+        "comparisonHeaders": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "comparisonRows": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/comparisonRow" }
+        },
+        "roadmapSteps": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/roadmapStep" }
+        },
+        "footerNote": { "type": "string" },
+        "caption": { "type": "string" },
+        "platforms": { "$ref": "#/$defs/platformsList" },
+        "suggestedSlot": { "type": "string" }
+      }
+    },
+    "visualCarouselSlide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["headline"],
+      "properties": {
+        "eyebrow": { "type": "string" },
+        "headline": { "type": "string", "minLength": 1 },
+        "subheadline": { "type": "string" },
+        "body": { "type": "string" },
+        "metric": { "$ref": "#/$defs/metric" },
+        "highlights": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "badge": { "type": "string" },
+        "tag": { "type": "string" },
+        "icon": { "$ref": "#/$defs/iconName" },
+        "archivePlate": { "$ref": "#/$defs/plateRef" },
+        "plateOffsetY": { "type": "integer", "minimum": 0, "maximum": 120 }
+      }
+    },
+    "visualCarouselOrder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "slideFormat", "slides"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "kind": { "type": "string", "const": "seamless-carousel" },
+        "template": { "type": "string", "const": "seamless-carousel" },
+        "division": { "$ref": "#/$defs/divisionSlug" },
+        "locale": { "$ref": "#/$defs/localeCode" },
+        "slideFormat": {
+          "type": "string",
+          "enum": ["post-portrait", "post-square"]
+        },
+        "themeVariant": { "$ref": "#/$defs/themeVariant" },
+        "theme": { "$ref": "#/$defs/hubTheme" },
+        "ribbonText": { "type": "string" },
+        "seriesCode": { "type": "string" },
+        "slides": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/visualCarouselSlide" }
+        },
+        "caption": { "type": "string" },
+        "platforms": { "$ref": "#/$defs/platformsList" },
+        "suggestedSlot": { "type": "string" }
+      }
+    },
+    "captionCueInput": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text"],
+          "properties": {
+            "text": { "type": "string", "minLength": 1 },
+            "highlight": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "reelSceneBlueprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "headline"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "type": {
+          "type": "string",
+          "enum": ["hook-kinetic", "broll-editorial", "checklist-verdict", "cta-lockup"]
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 10
+        },
+        "archivePlate": { "$ref": "#/$defs/plateRef" },
+        "eyebrow": { "type": "string" },
+        "kicker": { "type": "string" },
+        "headline": { "type": "string", "minLength": 1 },
+        "highlightText": { "type": "string" },
+        "subheadline": { "type": "string" },
+        "caption": { "type": "string" },
+        "creditOrLocation": { "type": "string" },
+        "accentTag": { "type": "string" },
+        "verdictSummary": { "type": "string" },
+        "checklistItems": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "verdict"],
+            "properties": {
+              "text": { "type": "string", "minLength": 1 },
+              "verdict": { "type": "string", "enum": ["check", "cross"] },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "handleOrUrl": { "type": "string" },
+        "phoneOrSecondary": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "motionReelOrder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "code",
+        "slug",
+        "title",
+        "script",
+        "ttsStylePrompt",
+        "voice",
+        "temperatures",
+        "requiredQaTokens",
+        "visualPlates",
+        "captions",
+        "socialCaption"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "code": { "$ref": "#/$defs/reelCode" },
+        "slug": { "$ref": "#/$defs/reelItemSlug" },
+        "title": { "type": "string", "minLength": 3 },
+        "division": { "$ref": "#/$defs/divisionSlug" },
+        "locale": { "$ref": "#/$defs/localeCode" },
+        "theme": { "$ref": "#/$defs/hubTheme" },
+        "themeVariant": { "$ref": "#/$defs/themeVariant" },
+        "script": {
+          "type": "string",
+          "minLength": 20,
+          "description": "Arabic voiceover script synthesized via Gemini 3.8 TTS."
+        },
+        "ttsStylePrompt": {
+          "type": "string",
+          "minLength": 10,
+          "description": "English TTS style/direction prompt passed via speech_metadata.style for voice delivery."
+        },
+        "ttsModel": {
+          "type": "string",
+          "enum": ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"],
+          "default": "gemini-3.8-flash-lite-tts"
+        },
+        "voice": {
+          "type": "string",
+          "const": "Puck"
+        },
+        "temperatures": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          }
+        },
+        "minMatchScore": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1,
+          "default": 0.9
+        },
+        "requiredQaTokens": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 2 }
+        },
+        "visualPlates": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/plateRef" }
+        },
+        "scenes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/reelSceneBlueprint" }
+        },
+        "captions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": { "$ref": "#/$defs/captionCueInput" }
+        },
+        "socialCaption": {
+          "type": "string",
+          "minLength": 10
+        },
+        "platforms": { "$ref": "#/$defs/platformsList" },
+        "suggestedSlot": { "type": "string" }
+      }
+    },
+    "singleBrandQueue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "brand", "month", "visualBatch", "motionReels"],
+      "anyOf": [
+        { "properties": { "visualBatch": { "minItems": 1 } } },
+        { "properties": { "motionReels": { "minItems": 1 } } }
+      ],
+      "properties": {
+        "schemaVersion": { "type": "string", "const": "4.0" },
+        "batchId": { "$ref": "#/$defs/slug" },
+        "date": { "$ref": "#/$defs/isoDate" },
+        "brand": { "$ref": "#/$defs/brandSlug" },
+        "division": { "$ref": "#/$defs/divisionSlug" },
+        "locale": { "$ref": "#/$defs/localeCode" },
+        "month": { "$ref": "#/$defs/deliveryMonth" },
+        "visualBatchCode": { "$ref": "#/$defs/batchCode" },
+        "motionBatchCode": { "$ref": "#/$defs/batchCode" },
+        "topicSlug": { "$ref": "#/$defs/topicSlug" },
+        "visualBatch": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/visualSingleOrder" },
+              { "$ref": "#/$defs/visualCarouselOrder" }
+            ]
+          }
+        },
+        "motionReels": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/motionReelOrder" }
+        }
+      }
+    },
+    "multiBrandQueue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "queues"],
+      "properties": {
+        "schemaVersion": { "type": "string", "const": "4.0" },
+        "date": { "$ref": "#/$defs/isoDate" },
+        "month": { "$ref": "#/$defs/deliveryMonth" },
+        "queues": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/singleBrandQueue" }
+        }
+      }
+    }
+  }
+}

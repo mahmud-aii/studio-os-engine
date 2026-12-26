@@ -1,0 +1,129 @@
+{
+  "schemaVersion": "4.0",
+  "batchId": "daily-2026-12-27-demo",
+  "date": "2026-12-27",
+  "brand": "_demo",
+  "locale": "ar",
+  "month": "2026-12",
+  "visualBatchCode": "V01",
+  "motionBatchCode": "M01",
+  "topicSlug": "arch-grid",
+  "visualBatch": [
+    {
+      "id": "p01-editorial-grid",
+      "kind": "editorial-luxury",
+      "format": "post-portrait",
+      "template": "editorial-luxury",
+      "themeVariant": "dark",
+      "theme": "dark",
+      "archivePlate": "demo_arch_01",
+      "eyebrow": "نظام التصميم البرمجي",
+      "headline": "إيقاع طباعي عربي متوازن بدقة شبكية عالية",
+      "subheadline": "عزل تلقائي للرموز اللاتينية وتباين مدروس للهوامش الآمنة.",
+      "metric": {
+        "value": "60fps",
+        "label": "معدل الإطارات المقفل"
+      },
+      "caption": "نموذج منشور تجريبي لاختبار محرك التصميم البصري المفتوح.",
+      "platforms": ["instagram", "linkedin"]
+    },
+    {
+      "id": "p02-system-carousel",
+      "kind": "seamless-carousel",
+      "template": "seamless-carousel",
+      "slideFormat": "post-portrait",
+      "themeVariant": "dark",
+      "theme": "dark",
+      "ribbonText": "معمارية المحرك المفتوح",
+      "seriesCode": "S01",
+      "slides": [
+        {
+          "eyebrow": "الخطوة 01",
+          "headline": "فصل كامل بين الكود البرمجي وبيانات الهوية",
+          "body": "يتم سحب الرموز اللونية والشعارات المتجهية وقت التشغيل فقط.",
+          "archivePlate": "demo_arch_01"
+        },
+        {
+          "eyebrow": "الخطوة 02",
+          "headline": "تزامن صوتي وكلمات منطوقة بدقة أجزاء الثانية",
+          "body": "توليد صوتي سحابي مع فحص آلي للتطابق اللفظي قبل الرندرة.",
+          "archivePlate": "demo_grid_02"
+        }
+      ],
+      "caption": "سلسلة شرائح تجريبية لاختبار الكاروسيل المتصل.",
+      "platforms": ["instagram", "linkedin"]
+    }
+  ],
+  "motionReels": [
+    {
+      "id": "demo-r01-motion-architecture",
+      "code": "R01",
+      "slug": "motion-arch",
+      "title": "معمارية الرندرة البرمجية المتوازية",
+      "theme": "dark",
+      "themeVariant": "dark",
+      "ttsModel": "gemini-3.8-flash-lite-tts",
+      "voice": "Puck",
+      "temperatures": [0.8, 0.75, 0.85],
+      "minMatchScore": 0.9,
+      "script": "يعتمد نظام الإنتاج المرئي المفتوح على فصل كامل بين محرك الرندرة البرمجي وحزم الهوية السحابية، مما يضمن دقة ستين إطاراً في الثانية وتزامناً لفظياً محكماً لكل مشهد.",
+      "ttsStylePrompt": "Read this Modern Standard Arabic technical narration in a calm, clear, measured studio documentary tone with natural pauses at punctuation",
+      "requiredQaTokens": ["الإنتاج", "الرندرة", "ستين", "مشهد"],
+      "visualPlates": ["demo_arch_01", "demo_grid_02"],
+      "scenes": [
+        {
+          "id": "r01-hook",
+          "type": "hook-kinetic",
+          "weight": 1.2,
+          "eyebrow": "هندسة الفيديو البرمجي",
+          "headline": "دقة 60 إطاراً في الثانية على جميع المسارات",
+          "highlightText": "60 إطاراً"
+        },
+        {
+          "id": "r01-body",
+          "type": "broll-editorial",
+          "weight": 1.8,
+          "archivePlate": "demo_grid_02",
+          "kicker": "تزامن الكلمات",
+          "headline": "مطابقة صوتية آلية قبل اعتماد المشهد النهائي"
+        },
+        {
+          "id": "r01-cta",
+          "type": "cta-lockup",
+          "weight": 1.0,
+          "headline": "استكشف التوثيق الكامل للمحرك المفتوح",
+          "handleOrUrl": "example.org"
+        }
+      ],
+      "captions": [
+        { "text": "يعتمد نظام الإنتاج المرئي المفتوح على فصل كامل", "highlight": "الإنتاج المرئي" },
+        "بين محرك الرندرة البرمجي وحزم الهوية السحابية",
+        { "text": "مما يضمن دقة ستين إطاراً في الثانية وتزامناً محكماً", "highlight": "ستين إطاراً" }
+      ],
+      "socialCaption": "ريل تجريبي لاختبار أنبوب الصوت والرندرة المتوازية بدقة 60fps.",
+      "platforms": ["instagram", "tiktok", "linkedin"]
+    },
+    {
+      "id": "demo-r02-hero-editorial",
+      "code": "R02",
+      "slug": "hero-editorial",
+      "title": "الإخراج التحريري المتقدم للمشاهد الرئيسية",
+      "theme": "dark",
+      "themeVariant": "dark",
+      "ttsModel": "gemini-3.8-flash-tts",
+      "voice": "Puck",
+      "temperatures": [0.8, 0.75, 0.85],
+      "minMatchScore": 0.9,
+      "script": "توفر اللبنات التحريرية الجاهزة انتقالات بصرية فيزيائية منضبطة، مع عزل تلقائي للأرقام اللاتينية وحفاظ صارم على اتصال الحروف العربية في كل شريحة.",
+      "ttsStylePrompt": "Deliver this Modern Standard Arabic design overview in a poised, warm editorial narrator voice with crisp articulation and zero commercial hype",
+      "requiredQaTokens": ["التحريرية", "انتقالات", "الأرقام", "العربية"],
+      "visualPlates": ["demo_studio_03", "demo_arch_01"],
+      "captions": [
+        "توفر اللبنات التحريرية الجاهزة انتقالات بصرية منضبطة",
+        "مع عزل تلقائي للأرقام اللاتينية واتصال سليم للحروف العربية"
+      ],
+      "socialCaption": "ريل تجريبي ثانٍ لاختبار نموذج الصوت القياسي والاحترافي.",
+      "platforms": ["instagram", "tiktok"]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "@studio-os/motion-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./editorial": "./src/editorial/index.ts",
+    "./types": "./src/types.ts",
+    "./text-helpers": "./src/text-helpers.tsx"
+  },
+  "scripts": {
+    "preview": "tsx src/cli.ts --mode=qa-stills",
+    "render": "tsx src/cli.ts --mode=render",
+    "typecheck": "tsc --project tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.549",
+    "@remotion/cli": "4.0.549",
+    "@remotion/renderer": "4.0.549",
+    "@studio-os/shared-fonts": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
+  }
+}

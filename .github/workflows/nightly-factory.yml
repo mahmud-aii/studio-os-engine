@@ -1,0 +1,897 @@
+name: Nightly Multi-Brand Factory (1080x1920 @ 60fps)
+
+on:
+  schedule:
+    - cron: "0 0 * * *" # 03:00 Europe/Istanbul (UTC+3)
+  workflow_dispatch:
+    inputs:
+      queue_filter:
+        description: "Optional queue filename or ready batchId filter (leave empty for all pending/ready work)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  STUDIO_QUIET_LOGS: "1"
+
+concurrency:
+  group: nightly-factory-60fps
+  cancel-in-progress: false
+
+jobs:
+  discover-queue:
+    name: Discover Queue
+    runs-on: ubuntu-24.04
+    outputs:
+      has_work: ${{ steps.scan.outputs.has_work }}
+      has_visuals: ${{ steps.scan.outputs.has_visuals }}
+      has_motions: ${{ steps.scan.outputs.has_motions }}
+      run_key: ${{ steps.scan.outputs.run_key }}
+      visual_count: ${{ steps.scan.outputs.visual_count }}
+      motion_reels: ${{ steps.scan.outputs.motion_reels }}
+    steps:
+      - name: Fast-scan 01-INBOX/queue/pending & ready
+        id: scan
+        env:
+          RCLONE_CONF_B64: ${{ secrets.RCLONE_CONF_B64 }}
+          RCLONE_CONF_LEGACY: ${{ secrets.RCLONE_CONF }}
+          QUEUE_FILTER: ${{ inputs.queue_filter }}
+        run: |
+          set -euo pipefail
+          RAW_CONF="${RCLONE_CONF_B64:-${RCLONE_CONF_LEGACY:-}}"
+          if [ -z "$RAW_CONF" ]; then
+            echo "::error::Missing RCLONE_CONF_B64 secret in repository Actions secrets"
+            exit 1
+          fi
+
+          if ! command -v rclone >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq rclone >/dev/null
+          fi
+
+          mkdir -p "$HOME/.config/rclone"
+          if [[ "$RAW_CONF" == *"["* ]]; then
+            printf '%s\n' "$RAW_CONF" > "$HOME/.config/rclone/rclone.conf"
+          else
+            printf '%s' "$RAW_CONF" | tr -d '[:space:]' | base64 -d > "$HOME/.config/rclone/rclone.conf"
+          fi
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+
+          FIRST_REMOTE=$(rclone listremotes | head -n 1 | tr -d '[:space:]')
+          if [ -z "$FIRST_REMOTE" ]; then
+            echo "::error::No rclone remote configured in RCLONE_CONF_B64"
+            exit 1
+          fi
+          if rclone listremotes | tr -d '\r' | grep -qx "gdrive:"; then
+            REMOTE_NAME="gdrive"
+          else
+            REMOTE_NAME="${FIRST_REMOTE%:}"
+          fi
+          DRIVE_ROOT="${REMOTE_NAME}:Studio-OS-Drive"
+          RUN_KEY="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          mkdir -p /tmp/q-pending /tmp/q-ready
+          rclone copy "${DRIVE_ROOT}/01-INBOX/queue/pending" /tmp/q-pending \
+            --include "daily-*.json" --max-depth 1 --tpslimit 4 --retries 5 2>/dev/null || true
+
+          if rclone lsf "${DRIVE_ROOT}/01-INBOX/queue/ready" --dirs-only --tpslimit 4 --retries 5 >/tmp/ready-dirs.txt 2>/dev/null; then
+            if [ -s /tmp/ready-dirs.txt ]; then
+              rclone copy "${DRIVE_ROOT}/01-INBOX/queue/ready" /tmp/q-ready \
+                --include "*/factory-ready.json" \
+                --include "*/*.order.json" \
+                --include "*/*.visual-order.json" \
+                --include "*/*.motion-order.json" \
+                --include "*/.done-*.ok" \
+                --max-depth 2 --tpslimit 4 --retries 5 2>/dev/null || true
+            fi
+          fi
+
+          DRIVE_ROOT="$DRIVE_ROOT" RUN_KEY="$RUN_KEY" python3 - <<'PY'
+          import copy
+          import json
+          import os
+          import pathlib
+          import subprocess
+
+          pending_root = pathlib.Path("/tmp/q-pending")
+          ready_root = pathlib.Path("/tmp/q-ready")
+          q_filter = (os.environ.get("QUEUE_FILTER") or "").strip()
+          drive_root = os.environ["DRIVE_ROOT"]
+          run_key = os.environ["RUN_KEY"]
+
+          visual_jobs = []
+          motion_jobs = []
+          pending_files_meta = []
+          ready_batches_meta = []
+
+          def expand_queues(doc):
+              if isinstance(doc.get("queues"), list):
+                  out = []
+                  for entry in doc["queues"]:
+                      m = copy.deepcopy(entry)
+                      m.setdefault("schemaVersion", doc.get("schemaVersion") or "4.0")
+                      m.setdefault("date", doc.get("date"))
+                      if doc.get("month") and not m.get("month"):
+                          m["month"] = doc["month"]
+                      out.append(m)
+                  return out
+              return [doc]
+
+          # 1. Primary Zero-Colab path: 01-INBOX/queue/pending/daily-*.json
+          for qfile in sorted(pending_root.glob("daily-*.json")):
+              if q_filter and q_filter not in (qfile.name, qfile.stem):
+                  continue
+              raw_doc = json.loads(qfile.read_text(encoding="utf-8"))
+              queues = expand_queues(raw_doc)
+              expected_markers = []
+              for sub_idx, q in enumerate(queues):
+                  brand = q["brand"]
+                  month = q["month"]
+                  div = q.get("division") or ""
+                  batch_id = q.get("batchId") or f"{qfile.stem}-{brand}" + (f"-{div}" if div else "")
+                  v_items = q.get("visualBatch") or []
+                  if v_items:
+                      v_idx = len(visual_jobs) + 1
+                      marker = f"done-visual-{v_idx}.ok"
+                      expected_markers.append(marker)
+                      visual_jobs.append(
+                          {
+                              "jobIdx": v_idx,
+                              "source": "pending",
+                              "queueFile": qfile.name,
+                              "queueIndex": sub_idx,
+                              "batchId": batch_id,
+                              "brand": brand,
+                              "month": month,
+                              "marker": marker,
+                          }
+                      )
+                  for reel in q.get("motionReels") or []:
+                      m_idx = len(motion_jobs) + 1
+                      rcode = reel["code"]
+                      marker = f"done-motion-{m_idx}.ok"
+                      iso_marker = f"isolated-motion-{m_idx}.ok"
+                      expected_markers.append(marker)
+                      motion_jobs.append(
+                          {
+                              "jobIdx": m_idx,
+                              "source": "pending",
+                              "queueFile": qfile.name,
+                              "queueIndex": sub_idx,
+                              "batchId": batch_id,
+                              "brand": brand,
+                              "month": month,
+                              "code": rcode,
+                              "slug": reel["slug"],
+                              "division": reel.get("division") or div,
+                              "marker": marker,
+                              "isolatedMarker": iso_marker,
+                          }
+                      )
+              if expected_markers:
+                  pending_files_meta.append(
+                      {
+                          "queueFile": qfile.name,
+                          "expectedMarkers": expected_markers,
+                      }
+                  )
+
+          # 2. Backward-compatible path: 01-INBOX/queue/ready/<batchId>/
+          if ready_root.exists():
+              for bdir in sorted(p for p in ready_root.iterdir() if p.is_dir()):
+                  bid = bdir.name
+                  if bid.startswith((".", "_")):
+                      continue
+                  if q_filter and q_filter != bid:
+                      continue
+                  added = False
+                  ff = bdir / "factory-ready.json"
+                  if ff.exists():
+                      manifest = json.loads(ff.read_text(encoding="utf-8"))
+                      if int(manifest.get("factoryVersion") or 0) < 4:
+                          continue
+                      brand = manifest["brand"]
+                      month = manifest["month"]
+                      vf = manifest.get("visualOrderFile")
+                      if vf and (bdir / vf).exists() and not (bdir / f".done-visual-{vf}.ok").exists():
+                          v_idx = len(visual_jobs) + 1
+                          visual_jobs.append(
+                              {
+                                  "jobIdx": v_idx,
+                                  "source": "ready",
+                                  "batchId": bid,
+                                  "orderFile": vf,
+                                  "brand": brand,
+                                  "month": month,
+                                  "marker": f"done-visual-{v_idx}.ok",
+                              }
+                          )
+                          added = True
+                      for r in manifest.get("readyReels") or []:
+                          of = r["orderFile"]
+                          rc = r["code"]
+                          if (bdir / of).exists() and not (bdir / f".done-reel-{rc}.ok").exists():
+                              m_idx = len(motion_jobs) + 1
+                              motion_jobs.append(
+                                  {
+                                      "jobIdx": m_idx,
+                                      "source": "ready",
+                                      "batchId": bid,
+                                      "code": rc,
+                                      "orderFile": of,
+                                      "audioFile": r.get("audioFile") or "",
+                                      "brand": brand,
+                                      "month": month,
+                                      "marker": f"done-motion-{m_idx}.ok",
+                                      "isolatedMarker": f"isolated-motion-{m_idx}.ok",
+                                  }
+                              )
+                              added = True
+                  else:
+                      for vf_path in sorted(bdir.glob("*visual*.order.json")) + sorted(
+                          bdir.glob("*.visual-order.json")
+                      ):
+                          data = json.loads(vf_path.read_text(encoding="utf-8"))
+                          if data.get("brand") and data.get("mode") in ("social-batch", "brand-book"):
+                              if not (bdir / f".done-visual-{vf_path.name}.ok").exists():
+                                  v_idx = len(visual_jobs) + 1
+                                  visual_jobs.append(
+                                      {
+                                          "jobIdx": v_idx,
+                                          "source": "ready",
+                                          "batchId": bid,
+                                          "orderFile": vf_path.name,
+                                          "brand": data["brand"],
+                                          "month": data.get("deliveryMonth") or "",
+                                          "marker": f"done-visual-{v_idx}.ok",
+                                      }
+                                  )
+                                  added = True
+                      for mf_path in sorted(bdir.glob("*.motion-order.json")):
+                          data = json.loads(mf_path.read_text(encoding="utf-8"))
+                          if data.get("brand") and data.get("locale"):
+                              rc = data.get("batchCode") or mf_path.name.split("_")[0]
+                              vo_src = (((data.get("audio") or {}).get("voiceover") or {}).get("src") or "")
+                              af = pathlib.PurePosixPath(vo_src).name if vo_src else ""
+                              if not (bdir / f".done-reel-{rc}.ok").exists():
+                                  m_idx = len(motion_jobs) + 1
+                                  motion_jobs.append(
+                                      {
+                                          "jobIdx": m_idx,
+                                          "source": "ready",
+                                          "batchId": bid,
+                                          "code": rc,
+                                          "orderFile": mf_path.name,
+                                          "audioFile": af,
+                                          "brand": data["brand"],
+                                          "month": data.get("deliveryMonth") or "",
+                                          "marker": f"done-motion-{m_idx}.ok",
+                                          "isolatedMarker": f"isolated-motion-{m_idx}.ok",
+                                      }
+                                  )
+                                  added = True
+                  if added:
+                      ready_batches_meta.append(bid)
+
+          has_visuals = len(visual_jobs) > 0
+          has_motions = len(motion_jobs) > 0
+          has_work = has_visuals or has_motions
+
+          # Public-safe matrix contains ONLY numeric jobIdx and reel code (R01..R99)
+          public_motion_matrix = [{"jobIdx": j["jobIdx"], "code": j["code"]} for j in motion_jobs]
+
+          if has_work:
+              plan_payload = {
+                  "runKey": run_key,
+                  "visualJobs": visual_jobs,
+                  "motionJobs": motion_jobs,
+                  "pendingFiles": pending_files_meta,
+                  "readyBatches": ready_batches_meta,
+              }
+              plan_local = pathlib.Path(f"/tmp/plan-{run_key}.json")
+              plan_local.write_text(json.dumps(plan_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+              subprocess.run(
+                  [
+                      "rclone",
+                      "copyto",
+                      str(plan_local),
+                      f"{drive_root}/01-INBOX/queue/.runs/plan-{run_key}.json",
+                      "--tpslimit",
+                      "4",
+                      "--retries",
+                      "5",
+                  ],
+                  check=True,
+              )
+
+          with pathlib.Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as fh:
+              fh.write(f"has_work={'true' if has_work else 'false'}\n")
+              fh.write(f"has_visuals={'true' if has_visuals else 'false'}\n")
+              fh.write(f"has_motions={'true' if has_motions else 'false'}\n")
+              fh.write(f"run_key={run_key}\n")
+              fh.write(f"visual_count={len(visual_jobs)}\n")
+              fh.write(f"motion_reels={json.dumps(public_motion_matrix, separators=(',', ':'))}\n")
+
+          with pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as sf:
+              if not has_work:
+                  sf.write("## Nightly Queue Empty\nNo pending or ready queues found — exiting cleanly.\n")
+              else:
+                  sf.write("## Nightly Queue Scheduled\n")
+                  sf.write(f"- **Visual Batches**: `{len(visual_jobs)}`\n")
+                  sf.write(f"- **Motion Reels (1080x1920 @ 60fps)**: `{len(motion_jobs)}`\n")
+          print(f"[discover-queue] has_work={has_work} visual_batches={len(visual_jobs)} motion_reels={len(motion_jobs)}")
+          PY
+
+  render-visuals:
+    name: Render Visual Batches (@2x Retina)
+    needs: discover-queue
+    if: needs.discover-queue.outputs.has_visuals == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout engine
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies & fonts
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm fonts:fetch
+
+      - name: Install Chromium, rclone & FFmpeg
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone ffmpeg >/dev/null
+          pnpm --filter @studio-os/visual-engine exec playwright install --with-deps chromium
+
+      - name: Configure rclone
+        env:
+          RCLONE_CONF_B64: ${{ secrets.RCLONE_CONF_B64 }}
+          RCLONE_CONF_LEGACY: ${{ secrets.RCLONE_CONF }}
+        run: |
+          set -euo pipefail
+          RAW_CONF="${RCLONE_CONF_B64:-${RCLONE_CONF_LEGACY:-}}"
+          mkdir -p "$HOME/.config/rclone"
+          if [[ "$RAW_CONF" == *"["* ]]; then
+            printf '%s\n' "$RAW_CONF" > "$HOME/.config/rclone/rclone.conf"
+          else
+            printf '%s' "$RAW_CONF" | tr -d '[:space:]' | base64 -d > "$HOME/.config/rclone/rclone.conf"
+          fi
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+          FIRST_REMOTE=$(rclone listremotes | head -n 1 | tr -d '[:space:]')
+          if rclone listremotes | tr -d '\r' | grep -qx "gdrive:"; then
+            REMOTE_NAME="gdrive"
+          else
+            REMOTE_NAME="${FIRST_REMOTE%:}"
+          fi
+          echo "RCLONE_REMOTE=${REMOTE_NAME}" >> "$GITHUB_ENV"
+
+      - name: Hydrate brand packs, render @2x Retina batches & push directly to Drive
+        env:
+          RUN_KEY: ${{ needs.discover-queue.outputs.run_key }}
+          HUB_API_URL: ${{ secrets.HUB_API_URL }}
+          HUB_SYNC_TOKEN: ${{ secrets.HUB_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          DRIVE_ROOT="${RCLONE_REMOTE}:Studio-OS-Drive"
+          rclone copyto "${DRIVE_ROOT}/01-INBOX/queue/.runs/plan-${RUN_KEY}.json" "/tmp/plan.json" \
+            --tpslimit 4 --retries 5
+
+          COUNT=$(jq '.visualJobs | length' /tmp/plan.json)
+          OK_COUNT=0
+
+          for (( i=0; i<COUNT; i++ )); do
+            JOB_IDX=$(jq -r ".visualJobs[$i].jobIdx" /tmp/plan.json)
+            SRC=$(jq -r ".visualJobs[$i].source" /tmp/plan.json)
+            BRAND=$(jq -r ".visualJobs[$i].brand" /tmp/plan.json)
+            MONTH=$(jq -r ".visualJobs[$i].month" /tmp/plan.json)
+            MARKER=$(jq -r ".visualJobs[$i].marker" /tmp/plan.json)
+
+            pnpm brand:pull -- --brand="$BRAND" >/dev/null
+            find orders/active/visual -mindepth 1 ! -name '.gitkeep' -exec rm -rf {} +
+
+            if [ "$SRC" = "pending" ]; then
+              QFILE=$(jq -r ".visualJobs[$i].queueFile" /tmp/plan.json)
+              QIDX=$(jq -r ".visualJobs[$i].queueIndex" /tmp/plan.json)
+              rclone copyto "${DRIVE_ROOT}/01-INBOX/queue/pending/${QFILE}" "/tmp/pending-q.json" \
+                --tpslimit 4 --retries 5
+              pnpm queue:validate "/tmp/pending-q.json" \
+                --queue-index="$QIDX" \
+                --emit-visual-order="orders/active/visual/order.json" >/dev/null
+              rm -f /tmp/pending-q.json
+            else
+              BID=$(jq -r ".visualJobs[$i].batchId" /tmp/plan.json)
+              OFILE=$(jq -r ".visualJobs[$i].orderFile" /tmp/plan.json)
+              rclone copyto "${DRIVE_ROOT}/01-INBOX/queue/ready/${BID}/${OFILE}" \
+                "orders/active/visual/order.json" --tpslimit 4 --retries 5
+            fi
+
+            pnpm media:pull -- --engine=visual >/dev/null
+            pnpm order:check -- --engine=visual >/dev/null
+            pnpm render:visual >/dev/null
+            pnpm media:quarantine-superseded -- --engine=visual >/dev/null
+            pnpm media:push-deliveries -- --engine=visual --skip-quarantine >/dev/null
+            pnpm hub:build -- --engine=visual --manifest-only >/dev/null
+            pnpm media:archive-inbox -- --engine=visual >/dev/null
+
+            jq -n --arg b "$BRAND" --arg m "$MONTH" '{status:"ok",brand:$b,month:$m}' > "/tmp/${MARKER}"
+            rclone copyto "/tmp/${MARKER}" \
+              "${DRIVE_ROOT}/01-INBOX/queue/.runs/state-${RUN_KEY}/${MARKER}" \
+              --tpslimit 4 --retries 5
+
+            if [ "$SRC" = "ready" ]; then
+              BID=$(jq -r ".visualJobs[$i].batchId" /tmp/plan.json)
+              OFILE=$(jq -r ".visualJobs[$i].orderFile" /tmp/plan.json)
+              date -u +"%Y-%m-%dT%H:%M:%SZ" > "/tmp/.done-visual-${OFILE}.ok"
+              rclone copyto "/tmp/.done-visual-${OFILE}.ok" \
+                "${DRIVE_ROOT}/01-INBOX/queue/ready/${BID}/.done-visual-${OFILE}.ok" \
+                --tpslimit 4 --retries 5
+            fi
+
+            OK_COUNT=$((OK_COUNT + 1))
+            echo "[brand-visual-job #${JOB_IDX}] OK (@2x Retina)"
+          done
+          rm -f /tmp/plan.json
+          echo "- **Visual Batches Delivered**: \`${OK_COUNT}/${COUNT}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  render-motion-matrix:
+    name: Motion Job #${{ matrix.reel.jobIdx }} (${{ matrix.reel.code }})
+    needs: discover-queue
+    if: needs.discover-queue.outputs.has_motions == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        reel: ${{ fromJson(needs.discover-queue.outputs.motion_reels) }}
+    steps:
+      - name: Checkout engine
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Setup Python 3.12 with pip & Whisper model cache
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "scripts/requirements-tts.txt"
+
+      - name: Cache faster-whisper int8 model weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: faster-whisper-int8-small-v1
+
+      - name: Install Node, Python TTS/Whisper & system dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm fonts:fetch
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg rclone >/dev/null
+          pip install -q -r scripts/requirements-tts.txt
+          pnpm --dir engines/visual-engine exec playwright install-deps chromium
+          pnpm --dir engines/motion-engine exec remotion browser ensure
+
+      - name: Configure rclone
+        env:
+          RCLONE_CONF_B64: ${{ secrets.RCLONE_CONF_B64 }}
+          RCLONE_CONF_LEGACY: ${{ secrets.RCLONE_CONF }}
+        run: |
+          set -euo pipefail
+          RAW_CONF="${RCLONE_CONF_B64:-${RCLONE_CONF_LEGACY:-}}"
+          mkdir -p "$HOME/.config/rclone"
+          if [[ "$RAW_CONF" == *"["* ]]; then
+            printf '%s\n' "$RAW_CONF" > "$HOME/.config/rclone/rclone.conf"
+          else
+            printf '%s' "$RAW_CONF" | tr -d '[:space:]' | base64 -d > "$HOME/.config/rclone/rclone.conf"
+          fi
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+          FIRST_REMOTE=$(rclone listremotes | head -n 1 | tr -d '[:space:]')
+          if rclone listremotes | tr -d '\r' | grep -qx "gdrive:"; then
+            REMOTE_NAME="gdrive"
+          else
+            REMOTE_NAME="${FIRST_REMOTE%:}"
+          fi
+          echo "RCLONE_REMOTE=${REMOTE_NAME}" >> "$GITHUB_ENV"
+
+      - name: Hydrate brand pack & synthesize/align voiceover (Zero-Colab Gemini 3.8 TTS + CPU int8)
+        id: tts_stage
+        env:
+          RUN_KEY: ${{ needs.discover-queue.outputs.run_key }}
+          JOB_IDX: ${{ matrix.reel.jobIdx }}
+          REEL_CODE: ${{ matrix.reel.code }}
+          GEMINI_SECRETS_JSON: ${{ toJSON(secrets) }}
+        run: |
+          set -euo pipefail
+          DRIVE_ROOT="${RCLONE_REMOTE}:Studio-OS-Drive"
+          rclone copyto "${DRIVE_ROOT}/01-INBOX/queue/.runs/plan-${RUN_KEY}.json" "/tmp/plan.json" \
+            --tpslimit 4 --retries 5
+
+          JOB_JSON=$(jq -c ".motionJobs[] | select(.jobIdx == ${JOB_IDX})" /tmp/plan.json)
+          SRC=$(printf '%s' "$JOB_JSON" | jq -r '.source')
+          BRAND=$(printf '%s' "$JOB_JSON" | jq -r '.brand')
+          MONTH=$(printf '%s' "$JOB_JSON" | jq -r '.month')
+          BID=$(printf '%s' "$JOB_JSON" | jq -r '.batchId')
+          MARKER=$(printf '%s' "$JOB_JSON" | jq -r '.marker')
+          ISO_MARKER=$(printf '%s' "$JOB_JSON" | jq -r '.isolatedMarker')
+
+          # Hydrate brand pack without exposing GEMINI_SECRETS_JSON to Node child process
+          env -u GEMINI_SECRETS_JSON pnpm brand:pull -- --brand="$BRAND" >/dev/null
+
+          find orders/active/motion -mindepth 1 ! -name '.gitkeep' -exec rm -rf {} +
+          mkdir -p .cache/media/audio .cache/media/images .cache/media/videos
+
+          if [ "$SRC" = "ready" ]; then
+            OFILE=$(printf '%s' "$JOB_JSON" | jq -r '.orderFile')
+            AFILE=$(printf '%s' "$JOB_JSON" | jq -r '.audioFile')
+            rclone copyto "${DRIVE_ROOT}/01-INBOX/queue/ready/${BID}/${OFILE}" \
+              "orders/active/motion/order.json" --tpslimit 4 --retries 5
+            if [ -n "$AFILE" ]; then
+              rclone copyto "${DRIVE_ROOT}/01-INBOX/queue/ready/${BID}/${AFILE}" \
+                ".cache/media/audio/${AFILE}" --tpslimit 4 --retries 5
+            fi
+            echo "status=ready" >> "$GITHUB_OUTPUT"
+          else
+            QFILE=$(printf '%s' "$JOB_JSON" | jq -r '.queueFile')
+            QIDX=$(printf '%s' "$JOB_JSON" | jq -r '.queueIndex')
+            SLUG=$(printf '%s' "$JOB_JSON" | jq -r '.slug')
+            rclone copyto "${DRIVE_ROOT}/01-INBOX/queue/pending/${QFILE}" "/tmp/pending-q.json" \
+              --tpslimit 4 --retries 5
+
+            # Validate queue schema & brand compliance before TTS synthesis
+            env -u GEMINI_SECRETS_JSON pnpm queue:validate "/tmp/pending-q.json" \
+              --queue-index="$QIDX" >/dev/null
+
+            # Check if pre-supplied WAV already exists in 01-INBOX/audio/
+            PRE_WAV=""
+            DIV_PREFIX=$(BRAND="$BRAND" DIV="$(printf '%s' "$JOB_JSON" | jq -r '.division')" node -e '
+              import("./scripts/lib/delivery-naming.mjs").then(m => {
+                process.stdout.write(m.getDivisionPrefix(process.env.BRAND, process.env.DIV));
+              });
+            ')
+            if [ -n "$DIV_PREFIX" ]; then
+              STEM="${REEL_CODE}_${DIV_PREFIX}_${SLUG}"
+            else
+              STEM="${REEL_CODE}_${SLUG}"
+            fi
+            if rclone copyto "${DRIVE_ROOT}/01-INBOX/audio/${STEM}.wav" "/tmp/pre-${STEM}.wav" \
+              --tpslimit 4 --retries 5 2>/dev/null; then
+              PRE_WAV="/tmp/pre-${STEM}.wav"
+            fi
+
+            set +e
+            if [ -n "$PRE_WAV" ]; then
+              python3 scripts/cloud-tts-align.py \
+                --queue-file "/tmp/pending-q.json" \
+                --queue-index "$QIDX" \
+                --reel-code "$REEL_CODE" \
+                --pre-supplied-wav "$PRE_WAV" \
+                --out-order "orders/active/motion/order.json" \
+                --out-audio-dir ".cache/media/audio" \
+                --needs-review-dir "/tmp/needs-review/${BID}"
+              TTS_RC=$?
+            else
+              python3 scripts/cloud-tts-align.py \
+                --queue-file "/tmp/pending-q.json" \
+                --queue-index "$QIDX" \
+                --reel-code "$REEL_CODE" \
+                --out-order "orders/active/motion/order.json" \
+                --out-audio-dir ".cache/media/audio" \
+                --needs-review-dir "/tmp/needs-review/${BID}"
+              TTS_RC=$?
+            fi
+            set -e
+            rm -f /tmp/pending-q.json "$PRE_WAV"
+
+            if [ "$TTS_RC" -eq 42 ]; then
+              rclone mkdir "${DRIVE_ROOT}/01-INBOX/queue/needs-review/${BID}" --tpslimit 4 --retries 5
+              rclone copy "/tmp/needs-review/${BID}" \
+                "${DRIVE_ROOT}/01-INBOX/queue/needs-review/${BID}" --tpslimit 4 --retries 5
+              jq -n --arg c "$REEL_CODE" '{status:"isolated",code:$c}' > "/tmp/${ISO_MARKER}"
+              rclone copyto "/tmp/${ISO_MARKER}" \
+                "${DRIVE_ROOT}/01-INBOX/queue/.runs/state-${RUN_KEY}/${ISO_MARKER}" \
+                --tpslimit 4 --retries 5
+              echo "[brand-job #${JOB_IDX}] reel=${REEL_CODE} ISOLATED_NEEDS_REVIEW"
+              echo "status=isolated" >> "$GITHUB_OUTPUT"
+              rm -f /tmp/plan.json
+              exit 0
+            elif [ "$TTS_RC" -ne 0 ]; then
+              rm -f /tmp/plan.json
+              exit "$TTS_RC"
+            fi
+            echo "status=ready" >> "$GITHUB_OUTPUT"
+          fi
+          rm -f /tmp/plan.json
+
+      - name: Render 1080x1920 @ 60fps MP4 + cover + manifest directly to Drive (Zero MP4 Artifacts)
+        if: steps.tts_stage.outputs.status == 'ready'
+        env:
+          RUN_KEY: ${{ needs.discover-queue.outputs.run_key }}
+          JOB_IDX: ${{ matrix.reel.jobIdx }}
+          REEL_CODE: ${{ matrix.reel.code }}
+          HUB_API_URL: ${{ secrets.HUB_API_URL }}
+          HUB_SYNC_TOKEN: ${{ secrets.HUB_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          DRIVE_ROOT="${RCLONE_REMOTE}:Studio-OS-Drive"
+          rclone copyto "${DRIVE_ROOT}/01-INBOX/queue/.runs/plan-${RUN_KEY}.json" "/tmp/plan.json" \
+            --tpslimit 4 --retries 5
+          JOB_JSON=$(jq -c ".motionJobs[] | select(.jobIdx == ${JOB_IDX})" /tmp/plan.json)
+          SRC=$(printf '%s' "$JOB_JSON" | jq -r '.source')
+          BRAND=$(printf '%s' "$JOB_JSON" | jq -r '.brand')
+          MONTH=$(printf '%s' "$JOB_JSON" | jq -r '.month')
+          BID=$(printf '%s' "$JOB_JSON" | jq -r '.batchId')
+          MARKER=$(printf '%s' "$JOB_JSON" | jq -r '.marker')
+          rm -f /tmp/plan.json
+
+          # Enforce sacred 1080x1920 @ 60fps lock prior to Remotion render
+          FPS_VAL=$(jq -r '.fps // 60' orders/active/motion/order.json)
+          W_VAL=$(jq -r '.width // 1080' orders/active/motion/order.json)
+          H_VAL=$(jq -r '.height // 1920' orders/active/motion/order.json)
+          if [ "$FPS_VAL" != "60" ] || [ "$W_VAL" != "1080" ] || [ "$H_VAL" != "1920" ]; then
+            echo "::error::Quality lock violation (${W_VAL}x${H_VAL} @ ${FPS_VAL}fps). Must be 1080x1920 @ 60fps."
+            exit 1
+          fi
+
+          pnpm media:pull -- --engine=motion >/dev/null
+          pnpm foley:ensure >/dev/null
+          pnpm order:check -- --engine=motion >/dev/null
+          pnpm render:motion >/dev/null
+          pnpm media:quarantine-superseded -- --engine=motion >/dev/null
+          pnpm media:push-deliveries -- --engine=motion --skip-quarantine >/dev/null
+          pnpm hub:build -- --engine=motion --manifest-only >/dev/null
+          pnpm media:archive-inbox -- --engine=motion >/dev/null
+
+          jq -n --arg b "$BRAND" --arg m "$MONTH" '{status:"ok",brand:$b,month:$m}' > "/tmp/${MARKER}"
+          rclone copyto "/tmp/${MARKER}" \
+            "${DRIVE_ROOT}/01-INBOX/queue/.runs/state-${RUN_KEY}/${MARKER}" \
+            --tpslimit 4 --retries 5
+
+          if [ "$SRC" = "ready" ]; then
+            date -u +"%Y-%m-%dT%H:%M:%SZ" > "/tmp/.done-reel-${REEL_CODE}.ok"
+            rclone copyto "/tmp/.done-reel-${REEL_CODE}.ok" \
+              "${DRIVE_ROOT}/01-INBOX/queue/ready/${BID}/.done-reel-${REEL_CODE}.ok" \
+              --tpslimit 4 --retries 5
+          fi
+
+          echo "[brand-job #${JOB_IDX}] reel=${REEL_CODE} OK (1080x1920 @ 60fps)"
+          echo "- **Motion Job #${JOB_IDX} (\`${REEL_CODE}\`)**: Delivered \`1080x1920 @ 60fps\` directly to Drive." >> "$GITHUB_STEP_SUMMARY"
+
+  rebuild-hub-and-archive:
+    name: Rebuild Publishing Hub & Archive Queue
+    needs: [discover-queue, render-visuals, render-motion-matrix]
+    if: >-
+      always() &&
+      needs.discover-queue.result == 'success' &&
+      needs.discover-queue.outputs.has_work == 'true' &&
+      (
+        needs.render-visuals.result == 'success' ||
+        needs.render-motion-matrix.result == 'success' ||
+        needs.render-motion-matrix.result == 'failure'
+      )
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout engine
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies & configure rclone
+        env:
+          RCLONE_CONF_B64: ${{ secrets.RCLONE_CONF_B64 }}
+          RCLONE_CONF_LEGACY: ${{ secrets.RCLONE_CONF }}
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone >/dev/null
+          RAW_CONF="${RCLONE_CONF_B64:-${RCLONE_CONF_LEGACY:-}}"
+          mkdir -p "$HOME/.config/rclone"
+          if [[ "$RAW_CONF" == *"["* ]]; then
+            printf '%s\n' "$RAW_CONF" > "$HOME/.config/rclone/rclone.conf"
+          else
+            printf '%s' "$RAW_CONF" | tr -d '[:space:]' | base64 -d > "$HOME/.config/rclone/rclone.conf"
+          fi
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+          FIRST_REMOTE=$(rclone listremotes | head -n 1 | tr -d '[:space:]')
+          if rclone listremotes | tr -d '\r' | grep -qx "gdrive:"; then
+            REMOTE_NAME="gdrive"
+          else
+            REMOTE_NAME="${FIRST_REMOTE%:}"
+          fi
+          echo "RCLONE_REMOTE=${REMOTE_NAME}" >> "$GITHUB_ENV"
+
+      - name: Compile per-brand publishing-hub.html & archive completed queues
+        env:
+          RUN_KEY: ${{ needs.discover-queue.outputs.run_key }}
+          HUB_API_URL: ${{ secrets.HUB_API_URL }}
+          HUB_SYNC_TOKEN: ${{ secrets.HUB_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          DRIVE_ROOT="${RCLONE_REMOTE}:Studio-OS-Drive"
+          mkdir -p /tmp/run-state
+          rclone copyto "${DRIVE_ROOT}/01-INBOX/queue/.runs/plan-${RUN_KEY}.json" "/tmp/plan.json" \
+            --tpslimit 4 --retries 5
+          rclone copy "${DRIVE_ROOT}/01-INBOX/queue/.runs/state-${RUN_KEY}" "/tmp/run-state" \
+            --tpslimit 4 --retries 5 2>/dev/null || true
+
+          # 1. Rebuild publishing-hub.html independently for every <brand>/<YYYY-MM> with >=1 completed render
+          TOUCHED_JSON=$(python3 - <<'PY'
+          import json, pathlib
+          state_dir = pathlib.Path("/tmp/run-state")
+          pairs = set()
+          for f in state_dir.glob("done-*.ok"):
+              try:
+                  d = json.loads(f.read_text(encoding="utf-8"))
+                  if d.get("brand") and d.get("month"):
+                      pairs.add((d["brand"], d["month"]))
+              except Exception:
+                  pass
+          print(json.dumps([{"brand": b, "month": m} for b, m in sorted(pairs)]))
+          PY
+          )
+
+          HUB_COUNT=$(printf '%s' "$TOUCHED_JSON" | jq 'length')
+          for (( h=0; h<HUB_COUNT; h++ )); do
+            BRAND=$(printf '%s' "$TOUCHED_JSON" | jq -r ".[$h].brand")
+            MONTH=$(printf '%s' "$TOUCHED_JSON" | jq -r ".[$h].month")
+            pnpm brand:pull -- --brand="$BRAND" >/dev/null
+            pnpm hub:build -- --compile-only --brand="$BRAND" --month="$MONTH" >/dev/null
+            echo "[hub-job #$((h + 1))] OK"
+          done
+
+          # 2. Archive completed pending/daily-*.json files & isolate any crashed motion reels
+          STAMP=$(date -u +"%Y%m%dT%H%M%SZ")
+          DRIVE_ROOT="$DRIVE_ROOT" STAMP="$STAMP" python3 - <<'PY'
+          import copy, json, os, pathlib, subprocess
+
+          drive_root = os.environ["DRIVE_ROOT"]
+          stamp = os.environ["STAMP"]
+          plan = json.loads(pathlib.Path("/tmp/plan.json").read_text(encoding="utf-8"))
+          state_dir = pathlib.Path("/tmp/run-state")
+
+          def rclone(args, check=True):
+              return subprocess.run(
+                  ["rclone", *args, "--tpslimit", "4", "--retries", "5"],
+                  check=check,
+                  capture_output=True,
+                  text=True,
+              )
+
+          def expand_queues(doc):
+              if isinstance(doc.get("queues"), list):
+                  out = []
+                  for entry in doc["queues"]:
+                      m = copy.deepcopy(entry)
+                      m.setdefault("date", doc.get("date"))
+                      if doc.get("month") and not m.get("month"):
+                          m["month"] = doc["month"]
+                      out.append(m)
+                  return out
+              return [doc]
+
+          for pf in plan.get("pendingFiles") or []:
+              qname = pf["queueFile"]
+              m_jobs = [j for j in plan.get("motionJobs", []) if j.get("source") == "pending" and j.get("queueFile") == qname]
+              v_jobs = [j for j in plan.get("visualJobs", []) if j.get("source") == "pending" and j.get("queueFile") == qname]
+
+              any_visual_failed = any(not (state_dir / j["marker"]).exists() for j in v_jobs)
+              if any_visual_failed:
+                  # Keep pending file in place if visual batch crashed so it can be safely retried
+                  continue
+
+              # Check if any motion job crashed unexpectedly (neither done nor QA-isolated)
+              crashed_motions = [
+                  j for j in m_jobs
+                  if not (state_dir / j["marker"]).exists() and not (state_dir / j["isolatedMarker"]).exists()
+              ]
+              any_done_or_isolated = (
+                  any((state_dir / j["marker"]).exists() for j in v_jobs)
+                  or any((state_dir / j["marker"]).exists() or (state_dir / j["isolatedMarker"]).exists() for j in m_jobs)
+              )
+              if not any_done_or_isolated:
+                  continue
+
+              if crashed_motions:
+                  local_q = pathlib.Path("/tmp") / qname
+                  if rclone(["copyto", f"{drive_root}/01-INBOX/queue/pending/{qname}", str(local_q)], check=False).returncode == 0:
+                      queues = expand_queues(json.loads(local_q.read_text(encoding="utf-8")))
+                      for cj in crashed_motions:
+                          q_obj = queues[cj["queueIndex"]]
+                          reel_spec = next((r for r in (q_obj.get("motionReels") or []) if r["code"] == cj["code"]), None)
+                          if reel_spec:
+                              iso_local = pathlib.Path(f"/tmp/crashed-{cj['code']}.reel-spec.json")
+                              iso_local.write_text(json.dumps(reel_spec, ensure_ascii=False, indent=2), encoding="utf-8")
+                              bid = cj["batchId"]
+                              rclone(["mkdir", f"{drive_root}/01-INBOX/queue/needs-review/{bid}"], check=False)
+                              rclone(
+                                  [
+                                      "copyto",
+                                      str(iso_local),
+                                      f"{drive_root}/01-INBOX/queue/needs-review/{bid}/{cj['code']}_crashed.reel-spec.json",
+                                  ],
+                                  check=False,
+                              )
+
+              dest = f"{drive_root}/01-INBOX/queue/done/{qname}"
+              if rclone(["lsf", dest], check=False).stdout.strip():
+                  stem = qname[:-5] if qname.endswith(".json") else qname
+                  dest = f"{drive_root}/01-INBOX/queue/done/{stem}_{stamp}.json"
+              rclone(["moveto", f"{drive_root}/01-INBOX/queue/pending/{qname}", dest], check=False)
+
+          # 3. Archive backward-compatible ready/<batchId> folders
+          for bid in plan.get("readyBatches") or []:
+              b_local = pathlib.Path(f"/tmp/ready-post-{bid}")
+              b_local.mkdir(parents=True, exist_ok=True)
+              rclone(
+                  [
+                      "copy",
+                      f"{drive_root}/01-INBOX/queue/ready/{bid}",
+                      str(b_local),
+                      "--include", "*.motion-order.json",
+                      "--include", ".done-*.ok",
+                      "--max-depth", "1",
+                  ],
+                  check=False,
+              )
+              if not list(b_local.glob(".done-*.ok")):
+                  continue
+              for mf in b_local.glob("*.motion-order.json"):
+                  data = json.loads(mf.read_text(encoding="utf-8"))
+                  rcode = data.get("batchCode") or mf.name.split("_")[0]
+                  if not (b_local / f".done-reel-{rcode}.ok").exists():
+                      rclone(["mkdir", f"{drive_root}/01-INBOX/queue/needs-review/{bid}"], check=False)
+                      rclone(
+                          [
+                              "moveto",
+                              f"{drive_root}/01-INBOX/queue/ready/{bid}/{mf.name}",
+                              f"{drive_root}/01-INBOX/queue/needs-review/{bid}/{mf.name}",
+                          ],
+                          check=False,
+                      )
+              done_dest = f"{drive_root}/01-INBOX/queue/done/{bid}"
+              if rclone(["lsf", done_dest], check=False).stdout.strip():
+                  done_dest = f"{drive_root}/01-INBOX/queue/done/{bid}_{stamp}"
+              rclone(["moveto", f"{drive_root}/01-INBOX/queue/ready/{bid}", done_dest], check=False)
+          PY
+
+          # 4. Clean up temporary run plan & state markers
+          rclone deletefile "${DRIVE_ROOT}/01-INBOX/queue/.runs/plan-${RUN_KEY}.json" \
+            --tpslimit 4 --retries 5 2>/dev/null || true
+          rclone purge "${DRIVE_ROOT}/01-INBOX/queue/.runs/state-${RUN_KEY}" \
+            --tpslimit 4 --retries 5 2>/dev/null || true
+          rm -rf /tmp/plan.json /tmp/run-state
+
+          {
+            echo "## Publishing Hub Rebuild & Queue Archive Complete"
+            echo "- **Hubs Rebuilt**: \`${HUB_COUNT}\`"
+            echo "- **Zero MP4 GitHub Artifacts**: All deliverables pushed directly to cloud storage."
+          } >> "$GITHUB_STEP_SUMMARY"

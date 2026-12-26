@@ -1,0 +1,21 @@
+{
+  "brand": "_demo",
+  "version": "1.0.0",
+  "plates": [
+    {
+      "id": "demo_arch_01",
+      "baseName": "demo_arch_01",
+      "description": "Minimal architectural concrete atrium light study"
+    },
+    {
+      "id": "demo_grid_02",
+      "baseName": "demo_grid_02",
+      "description": "Monochrome editorial desk and glass prism composition"
+    },
+    {
+      "id": "demo_studio_03",
+      "baseName": "demo_studio_03",
+      "description": "Abstract geometric warm paper and slate light shadow"
+    }
+  ]
+}

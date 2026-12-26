@@ -1,0 +1,422 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://studio-os.local/schemas/visual.schema.json",
+  "title": "VisualOrder",
+  "type": "object",
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-_]*$"
+    },
+    "brandSlug": {
+      "type": "string",
+      "pattern": "^(_demo|_template|[a-z0-9]+(-[a-z0-9]+)*)$"
+    },
+    "divisionSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "localeCode": {
+      "type": "string",
+      "enum": ["ar", "tr", "en", "fa", "ps"]
+    },
+    "themeVariant": {
+      "type": "string",
+      "enum": ["dark", "light", "brand"]
+    },
+    "mediaPath": {
+      "type": "string",
+      "pattern": "^(?!.*\\.\\.)[a-zA-Z0-9._/-]+\\.(png|jpg|jpeg|webp|svg)$"
+    },
+    "bespokeComponent": {
+      "type": "string",
+      "pattern": "^(?!.*\\.\\.)[a-zA-Z0-9._-]+\\.(ts|tsx)$"
+    },
+    "deliveryMonth": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+    },
+    "batchCode": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,7}$"
+    },
+    "rangeCode": {
+      "type": "string",
+      "pattern": "^[A-Z]\\d{2}(-\\d{2})?$"
+    },
+    "topicSlug": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 12,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "platformName": {
+      "type": "string",
+      "enum": ["instagram", "facebook", "linkedin", "tiktok"]
+    },
+    "platformsList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/platformName" }
+    },
+    "hubTheme": {
+      "type": "string",
+      "enum": ["dark", "light"]
+    },
+    "iconName": {
+      "type": "string",
+      "enum": [
+        "shield",
+        "globe",
+        "sparkles",
+        "layers",
+        "chart",
+        "compass",
+        "check",
+        "clock",
+        "cpu",
+        "building",
+        "scale",
+        "file-check",
+        "zap",
+        "lock",
+        "users",
+        "trend-up",
+        "award",
+        "target"
+      ]
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "label"],
+      "properties": {
+        "value": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "delta": { "type": "string" },
+        "unit": { "type": "string" }
+      }
+    },
+    "codeSnippet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lines"],
+      "properties": {
+        "title": { "type": "string" },
+        "language": { "type": "string" },
+        "status": { "type": "string" },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "bentoCell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "body": { "type": "string" },
+        "value": { "type": "string" },
+        "tag": { "type": "string" },
+        "icon": { "$ref": "#/$defs/iconName" },
+        "span": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "accent": { "type": "boolean" }
+      }
+    },
+    "comparisonRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "standard", "benchmark"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "standard": { "type": "string", "minLength": 1 },
+        "benchmark": { "type": "string", "minLength": 1 }
+      }
+    },
+    "roadmapStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "step": { "type": "string" },
+        "title": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" },
+        "icon": { "$ref": "#/$defs/iconName" }
+      }
+    },
+    "typeSpecimenPair": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ar": { "type": "string", "minLength": 1 },
+        "en": { "type": "string", "minLength": 1 }
+      }
+    },
+    "brandBookTypeSpecimens": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "h1": { "$ref": "#/$defs/typeSpecimenPair" },
+        "h2": { "$ref": "#/$defs/typeSpecimenPair" },
+        "h3": { "$ref": "#/$defs/typeSpecimenPair" },
+        "body": { "$ref": "#/$defs/typeSpecimenPair" },
+        "mono": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "$ref": "#/$defs/typeSpecimenPair" }
+          ]
+        }
+      }
+    },
+    "brandBookSections": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mission": { "type": "string" },
+        "essence": { "type": "string" },
+        "pillars": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "dos": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "donts": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "sampleHeadlines": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "chapters": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "glossaryHeader": { "type": "string", "minLength": 1 },
+        "typeSpecimens": { "$ref": "#/$defs/brandBookTypeSpecimens" }
+      }
+    },
+    "singleItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "format", "headline"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "kind": {
+          "type": "string",
+          "enum": ["single", "editorial-luxury", "saas-showcase", "infographic-bento"]
+        },
+        "brand": { "$ref": "#/$defs/brandSlug" },
+        "locale": { "$ref": "#/$defs/localeCode" },
+        "division": { "$ref": "#/$defs/divisionSlug" },
+        "format": {
+          "type": "string",
+          "enum": ["post-portrait", "post-square", "story"]
+        },
+        "template": {
+          "type": "string",
+          "enum": [
+            "editorial-luxury",
+            "saas-showcase",
+            "infographic-bento",
+            "editorial-statement",
+            "metric-spotlight",
+            "split-feature",
+            "announcement"
+          ]
+        },
+        "themeVariant": { "$ref": "#/$defs/themeVariant" },
+        "eyebrow": { "type": "string" },
+        "headline": { "type": "string", "minLength": 1 },
+        "subheadline": { "type": "string" },
+        "body": { "type": "string" },
+        "pullQuote": { "type": "string" },
+        "issueCode": { "type": "string" },
+        "tag": { "type": "string" },
+        "metric": { "$ref": "#/$defs/metric" },
+        "metrics": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/metric" }
+        },
+        "highlights": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "codeSnippet": { "$ref": "#/$defs/codeSnippet" },
+        "bentoVariant": {
+          "type": "string",
+          "enum": ["grid", "roadmap", "comparison", "hybrid"]
+        },
+        "bentoCells": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/bentoCell" }
+        },
+        "comparisonHeaders": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "comparisonRows": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/comparisonRow" }
+        },
+        "roadmapSteps": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/roadmapStep" }
+        },
+        "footerNote": { "type": "string" },
+        "media": { "$ref": "#/$defs/mediaPath" },
+        "plateOffsetY": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "component": { "$ref": "#/$defs/bespokeComponent" },
+        "caption": { "type": "string" },
+        "platforms": { "$ref": "#/$defs/platformsList" },
+        "suggestedSlot": { "type": "string" },
+        "theme": { "$ref": "#/$defs/hubTheme" }
+      }
+    },
+    "carouselSlide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["headline"],
+      "properties": {
+        "eyebrow": { "type": "string" },
+        "headline": { "type": "string", "minLength": 1 },
+        "subheadline": { "type": "string" },
+        "body": { "type": "string" },
+        "metric": { "$ref": "#/$defs/metric" },
+        "highlights": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "badge": { "type": "string" },
+        "tag": { "type": "string" },
+        "icon": { "$ref": "#/$defs/iconName" },
+        "media": { "$ref": "#/$defs/mediaPath" },
+        "plateOffsetY": { "type": "integer", "minimum": 0, "maximum": 120 }
+      }
+    },
+    "carouselItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "slideFormat", "slides"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "kind": { "type": "string", "const": "seamless-carousel" },
+        "template": { "type": "string", "const": "seamless-carousel" },
+        "brand": { "$ref": "#/$defs/brandSlug" },
+        "locale": { "$ref": "#/$defs/localeCode" },
+        "division": { "$ref": "#/$defs/divisionSlug" },
+        "slideFormat": {
+          "type": "string",
+          "enum": ["post-portrait", "post-square"]
+        },
+        "themeVariant": { "$ref": "#/$defs/themeVariant" },
+        "ribbonText": { "type": "string" },
+        "seriesCode": { "type": "string" },
+        "component": { "$ref": "#/$defs/bespokeComponent" },
+        "slides": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/carouselSlide" }
+        },
+        "caption": { "type": "string" },
+        "platforms": { "$ref": "#/$defs/platformsList" },
+        "suggestedSlot": { "type": "string" },
+        "theme": { "$ref": "#/$defs/hubTheme" }
+      }
+    },
+    "brandBookItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "title"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "kind": { "type": "string", "const": "brand-book" },
+        "template": { "type": "string", "const": "brand-book" },
+        "brand": { "$ref": "#/$defs/brandSlug" },
+        "locale": { "$ref": "#/$defs/localeCode" },
+        "division": { "$ref": "#/$defs/divisionSlug" },
+        "themeVariant": { "$ref": "#/$defs/themeVariant" },
+        "title": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" },
+        "version": { "type": "string" },
+        "sections": { "$ref": "#/$defs/brandBookSections" },
+        "caption": { "type": "string" },
+        "platforms": { "$ref": "#/$defs/platformsList" },
+        "suggestedSlot": { "type": "string" },
+        "theme": { "$ref": "#/$defs/hubTheme" }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orderId", "brand", "locale", "mode", "items"],
+      "properties": {
+        "orderId": { "$ref": "#/$defs/slug" },
+        "brand": { "$ref": "#/$defs/brandSlug" },
+        "division": { "$ref": "#/$defs/divisionSlug" },
+        "locale": { "$ref": "#/$defs/localeCode" },
+        "deliveryMonth": { "$ref": "#/$defs/deliveryMonth" },
+        "batchCode": { "$ref": "#/$defs/batchCode" },
+        "rangeCode": { "$ref": "#/$defs/rangeCode" },
+        "topicSlug": { "$ref": "#/$defs/topicSlug" },
+        "mode": { "type": "string", "const": "social-batch" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/singleItem" },
+              { "$ref": "#/$defs/carouselItem" },
+              { "$ref": "#/$defs/brandBookItem" }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orderId", "brand", "locale", "mode", "title"],
+      "properties": {
+        "orderId": { "$ref": "#/$defs/slug" },
+        "brand": { "$ref": "#/$defs/brandSlug" },
+        "division": { "$ref": "#/$defs/divisionSlug" },
+        "locale": { "$ref": "#/$defs/localeCode" },
+        "deliveryMonth": { "$ref": "#/$defs/deliveryMonth" },
+        "batchCode": { "$ref": "#/$defs/batchCode" },
+        "rangeCode": { "$ref": "#/$defs/rangeCode" },
+        "topicSlug": { "$ref": "#/$defs/topicSlug" },
+        "mode": { "type": "string", "const": "brand-book" },
+        "themeVariant": { "$ref": "#/$defs/themeVariant" },
+        "title": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" },
+        "version": { "type": "string" },
+        "sections": { "$ref": "#/$defs/brandBookSections" }
+      }
+    }
+  ]
+}

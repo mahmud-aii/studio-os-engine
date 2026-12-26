@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>__PAGE_TITLE__</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="__GOOGLE_FONTS_HREF__" rel="stylesheet" />
+  <style>
+    :root {
+__BRAND_CSS_VARS__
+      --radius-lg: 16px;
+      --radius-md: 11px;
+      --radius-sm: 8px;
+      --emerald: #10B981;
+      --emerald-bg: rgba(16, 185, 129, 0.14);
+      --emerald-border: rgba(16, 185, 129, 0.45);
+      --amber: #F59E0B;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --border: rgba(255, 255, 255, 0.10);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.28);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-ar), "IBM Plex Sans Arabic", "Tajawal", sans-serif;
+      letter-spacing: 0px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    bdi, code, .ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-latin), "Plus Jakarta Sans", sans-serif;
+      letter-spacing: 0;
+    }
+
+    code, .mono {
+      font-family: var(--font-mono), "JetBrains Mono", monospace;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    button, input, textarea {
+      font-family: inherit;
+      letter-spacing: inherit;
+    }
+
+    /* Sticky Top Hub Header */
+    .hub-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hub-header-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 14px 24px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .header-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .brand-logo-wrap {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      height: 40px;
+    }
+
+    .brand-logo-wrap svg {
+      height: 38px;
+      width: auto;
+      max-width: 190px;
+      display: block;
+    }
+
+    .brand-titles {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .hub-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: 0px;
+      line-height: 1.3;
+    }
+
+    .hub-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-size: 0.78rem;
+    }
+
+    .meta-pill--accent {
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+      color: var(--accent);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--surface) 82%, var(--accent));
+    }
+
+    .btn--primary {
+      background: var(--accent);
+      color: #091322;
+      border-color: var(--accent);
+    }
+
+    .btn--primary:hover {
+      filter: brightness(1.08);
+      background: var(--accent);
+    }
+
+    .btn--emerald {
+      background: var(--emerald);
+      color: #052016;
+      border-color: var(--emerald);
+    }
+
+    .btn--emerald:hover {
+      filter: brightness(1.08);
+      background: var(--emerald);
+    }
+
+    .btn--subtle {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .btn--subtle:hover {
+      color: var(--ink);
+      border-color: var(--border-strong);
+      background: var(--surface);
+    }
+
+    .dirty-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      display: none;
+    }
+
+    .btn.is-dirty .dirty-dot { display: inline-block; }
+
+    /* Progress Bar Row */
+    .progress-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .progress-text {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      flex: 1;
+      min-width: 180px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--emerald));
+      transition: width 0.25s ease;
+    }
+
+    .progress-pct {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--emerald);
+      min-width: 44px;
+      text-align: left;
+    }
+
+    /* Filter Bar */
+    .hub-controls {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 16px 24px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      justify-content: space-between;
+    }
+
+    .pills-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill:hover {
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    .pill.is-active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .pill .cnt {
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      font-size: 0.74rem;
+    }
+
+    .search-box {
+      position: relative;
+      min-width: 260px;
+      flex: 0 1 340px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .batch-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .batch-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .batch-pill:hover { color: var(--ink); border-color: var(--border-strong); }
+    .batch-pill.is-active {
+      color: #ffffff;
+      background: var(--div-color, var(--primary));
+      border-color: var(--div-color, var(--accent));
+    }
+
+    /* Cards Grid */
+    .hub-grid {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 14px 24px 64px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 520px) {
+      .hub-grid {
+        grid-template-columns: 1fr;
+        padding: 12px 14px 48px;
+      }
+      .hub-header-inner, .hub-controls { padding-inline: 14px; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .card.is-scheduled {
+      border-color: var(--emerald-border);
+      box-shadow: 0 0 0 1px var(--emerald-border), var(--shadow-card);
+    }
+
+    .card-head {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ink);
+    }
+
+    .badge--code {
+      background: var(--primary);
+      border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+      color: var(--accent);
+    }
+
+    .badge--batch {
+      border-color: color-mix(in srgb, var(--div-color, var(--accent)) 55%, transparent);
+      color: var(--ink);
+    }
+
+    .badge--theme-dark { background: #091322; color: #E2E8F0; }
+    .badge--theme-light { background: #F5F1E7; color: #0F172A; border-color: #D6CEBE; }
+
+    .badge--scheduled {
+      margin-inline-start: auto;
+      background: var(--emerald-bg);
+      color: var(--emerald);
+      border-color: var(--emerald-border);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.45;
+      letter-spacing: 0px;
+    }
+
+    .card-slot-platforms {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .slot-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .platform-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .plat-btn {
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.70rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .plat-btn.is-on {
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+      color: var(--ink);
+    }
+
+    /* Preview Stage */
+    .stage-wrap {
+      position: relative;
+      background: #060D19;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stage-media-box {
+      position: relative;
+      width: 100%;
+      max-height: 410px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #050B14;
+      border: 1px solid var(--border);
+    }
+
+    .stage-img {
+      max-width: 100%;
+      max-height: 390px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      cursor: zoom-in;
+    }
+
+    .stage-video {
+      width: 100%;
+      max-height: 400px;
+      background: #000;
+      border-radius: var(--radius-md);
+      display: block;
+    }
+
+    .stage-hint {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(6, 13, 25, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #E2E8F0;
+      font-size: 0.71rem;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
+
+    .stage-nav {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .flipper {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flip-btn {
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .flip-btn:hover { border-color: var(--accent); }
+
+    .slide-counter {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .slide-dots {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .s-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.22);
+      border: none;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .s-dot.is-active {
+      background: var(--accent);
+      transform: scale(1.25);
+    }
+
+    .local-video-fallback {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--amber-bg);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #FDE68A;
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+
+    /* Full-Res Download Bar */
+    .dl-bar {
+      padding: 12px 16px;
+      background: color-mix(in srgb, var(--primary) 26%, var(--surface));
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dl-primary-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .dl-btn {
+      flex: 1 1 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      font-size: 0.80rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--ink);
+      transition: all 0.15s ease;
+    }
+
+    .dl-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .dl-btn--accent {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #081220;
+    }
+
+    .dl-btn--accent:hover { filter: brightness(1.07); }
+
+    .dl-local-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .local-path-code {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 240px;
+      color: var(--muted);
+    }
+
+    .local-actions {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .mini-link {
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    .mini-link:hover { border-color: var(--accent); }
+
+    /* Editable Caption & Schedule Footer */
+    .card-body {
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .caption-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .caption-status-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .edited-tag {
+      color: var(--amber);
+      font-weight: 600;
+      display: none;
+    }
+
+    .card.is-edited .edited-tag { display: inline; }
+
+    .caption-area {
+      width: 100%;
+      min-height: 148px;
+      resize: vertical;
+      padding: 11px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 0.86rem;
+      line-height: 1.65;
+      letter-spacing: 0px;
+      outline: none;
+    }
+
+    .caption-area:focus { border-color: var(--accent); }
+
+    .card-footer-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .copy-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+      color: var(--ink);
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent);
+      color: #081220;
+    }
+
+    .sched-btn {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .card.is-scheduled .sched-btn {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #052016;
+    }
+
+    /* Empty State */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 48px 20px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      color: var(--muted);
+    }
+
+    /* Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(4, 9, 18, 0.92);
+      backdrop-filter: blur(8px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 14px;
+    }
+
+    .lightbox.is-open { display: flex; }
+
+    .lightbox-top {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: #F8FAFC;
+    }
+
+    .lightbox-img {
+      max-width: min(94vw, 1080px);
+      max-height: 78vh;
+      object-fit: contain;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #060D19;
+    }
+
+    .lightbox-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 22px;
+      z-index: 100;
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      background: #0D1E36;
+      border: 1px solid var(--accent);
+      color: #F8FAFC;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <header class="hub-header">
+    <div class="hub-header-inner">
+      <div class="header-top-row">
+        <div class="brand-block">
+          <div class="brand-logo-wrap" aria-label="Brand Logo">__BRAND_LOGO_SVG__</div>
+          <div class="brand-titles">
+            <h1 class="hub-title">__HUB_TITLE__</h1>
+            <div class="hub-meta">
+              <span class="meta-pill meta-pill--accent">إسطنبول <bdi dir="ltr">UTC+3:00</bdi></span>
+              <a class="meta-pill" href="https://__BRAND_DOMAIN__" target="_blank" rel="noopener"><bdi dir="ltr">__BRAND_DOMAIN__</bdi></a>
+              <span class="meta-pill"><bdi dir="ltr">__BRAND_WHATSAPP__</bdi></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" class="btn btn--primary" id="btn-save-html">
+            <span class="dirty-dot" aria-hidden="true"></span>
+            <span>حفظ الـ Hub المحدّث (HTML)</span>
+          </button>
+          <button type="button" class="btn" id="btn-export-csv">تصدير CSV</button>
+          <button type="button" class="btn" id="btn-backup-json">نسخ احتياطي JSON</button>
+          <button type="button" class="btn btn--subtle" id="btn-restore-json">استعادة JSON</button>
+          <input type="file" id="restore-json-input" accept="application/json,.json" hidden />
+        </div>
+      </div>
+
+      <div class="progress-row">
+        <div class="progress-text" id="progress-label">تقدّم الجدولة: <bdi dir="ltr">0 / 0</bdi> تمت جدولته</div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-pct ltr" id="progress-pct">0%</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="hub-controls" aria-label="أدوات التصفية والبحث">
+    <div class="filter-row">
+      <div class="pills-group" id="type-status-pills">
+        <button type="button" class="pill is-active" data-filter="all">الكل <span class="cnt" id="cnt-all">0</span></button>
+        <button type="button" class="pill" data-filter="pending">المتبقي <span class="cnt" id="cnt-pending">0</span></button>
+        <button type="button" class="pill" data-filter="scheduled">تمت الجدولة <span class="cnt" id="cnt-scheduled">0</span></button>
+        <button type="button" class="pill" data-filter="visual">بوستات وكاروسيل <span class="cnt" id="cnt-visual">0</span></button>
+        <button type="button" class="pill" data-filter="motion">ريلز الموشن <span class="cnt" id="cnt-motion">0</span></button>
+      </div>
+      <div class="search-box">
+        <input type="search" id="search-input" class="search-input" placeholder="بحث بالكود، العنوان، النص، المنصة..." aria-label="بحث في العناصر" />
+      </div>
+    </div>
+    <div class="batch-pills" id="batch-pills"></div>
+  </section>
+
+  <main id="hub-grid" class="hub-grid"></main>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="معاينة مكبرة">
+    <div class="lightbox-top">
+      <div id="lightbox-title" style="font-weight:700;font-size:0.95rem;"></div>
+      <button type="button" class="btn" id="lightbox-close">إغلاق <bdi dir="ltr">ESC</bdi></button>
+    </div>
+    <img id="lightbox-img" class="lightbox-img" alt="معاينة مكبرة" />
+    <div class="lightbox-controls">
+      <button type="button" class="btn" id="lightbox-prev">السابق</button>
+      <span id="lightbox-counter" class="ltr" style="color:#E2E8F0;font-weight:700;font-size:0.86rem;"></span>
+      <button type="button" class="btn" id="lightbox-next">التالي</button>
+      <a id="lightbox-dl" class="btn btn--primary" target="_blank" rel="noopener">⬇ تحميل الأصلي</a>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script id="hub-data-script">
+    window.HUB_DATA = __HUB_DATA_JSON__;
+  </script>
+  <script id="hub-overrides-script">
+/*__HUB_SAVED_OVERRIDES_START__*/
+window.HUB_SAVED_OVERRIDES = __HUB_SAVED_OVERRIDES_JSON__;
+/*__HUB_SAVED_OVERRIDES_END__*/
+  </script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      let PRISTINE_DOC_HTML = '';
+
+      const PLATFORM_LABELS = {
+        instagram: 'Instagram',
+        facebook: 'Facebook',
+        linkedin: 'LinkedIn',
+        tiktok: 'TikTok',
+      };
+      const ALL_PLATFORMS = ['instagram', 'facebook', 'linkedin', 'tiktok'];
+
+      const DATA = window.HUB_DATA || { items: [], batches: [], brand: 'studio', deliveryMonth: '' };
+      const STORAGE_KEY = 'studio_hub_' + (DATA.brand || 'studio') + '_' + (DATA.deliveryMonth || 'current');
+
+      const state = {
+        filter: 'all',
+        batchFilter: 'all',
+        search: '',
+        overrides: {},
+        activeIndexByItem: {},
+        playingVideoByItem: {},
+        reelShowCoverByItem: {},
+        dirty: false,
+        fileHandle: null,
+        lightboxItemId: null,
+      };
+
+      function loadInitialOverrides() {
+        const embedded = (window.HUB_SAVED_OVERRIDES && typeof window.HUB_SAVED_OVERRIDES === 'object')
+          ? window.HUB_SAVED_OVERRIDES
+          : {};
+        let local = {};
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') local = parsed;
+          }
+        } catch (_) {}
+
+        const merged = {};
+        for (const item of DATA.items || []) {
+          const e = embedded[item.id] || {};
+          const l = local[item.id] || {};
+          const eTime = Date.parse(e.updatedAt || '') || 0;
+          const lTime = Date.parse(l.updatedAt || '') || 0;
+          const pick = lTime >= eTime && Object.keys(l).length > 0 ? { ...e, ...l } : { ...l, ...e };
+          if (Object.keys(pick).length > 0) merged[item.id] = pick;
+        }
+        state.overrides = merged;
+      }
+
+      function persistLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.overrides));
+        } catch (_) {}
+      }
+
+      function markDirty() {
+        state.dirty = true;
+        const btn = document.getElementById('btn-save-html');
+        if (btn) btn.classList.add('is-dirty');
+      }
+
+      function clearDirty() {
+        state.dirty = false;
+        const btn = document.getElementById('btn-save-html');
+        if (btn) btn.classList.remove('is-dirty');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('is-visible');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => el.classList.remove('is-visible'), 2800);
+      }
+
+      function driveDownloadUrl(fileId) {
+        return fileId ? 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fileId) : '#';
+      }
+
+      function driveFolderUrl(folderId) {
+        return folderId ? 'https://drive.google.com/drive/folders/' + encodeURIComponent(folderId) : '#';
+      }
+
+      function getEffectiveItem(item) {
+        const ov = state.overrides[item.id] || {};
+        const caption = typeof ov.caption === 'string' ? ov.caption : (item.caption || '');
+        const platforms = Array.isArray(ov.platforms) ? ov.platforms : (item.platforms || []);
+        const scheduled = Boolean(ov.scheduled);
+        const suggestedSlot = typeof ov.suggestedSlot === 'string' ? ov.suggestedSlot : (item.suggestedSlot || '');
+        const isEdited = typeof ov.caption === 'string' && ov.caption !== (item.caption || '');
+        return { caption, platforms, scheduled, suggestedSlot, isEdited };
+      }
+
+      function setItemOverride(itemId, patch) {
+        const prev = state.overrides[itemId] || {};
+        state.overrides[itemId] = {
+          ...prev,
+          ...patch,
+          updatedAt: new Date().toISOString(),
+        };
+        persistLocal();
+        markDirty();
+      }
+
+      function getPreviewFrames(item) {
+        if (item.kind === 'carousel') {
+          return (item.slides || []).map((s, idx) => ({
+            label: String(idx + 1).padStart(2, '0') + ' / ' + String(item.slides.length).padStart(2, '0'),
+            previewDataUri: s.previewDataUri,
+            driveFileId: s.driveFileId,
+            fileName: s.fileName,
+            localRelPath: s.localRelPath,
+          }));
+        }
+        if (item.kind === 'motion-reel') {
+          if (state.reelShowCoverByItem[item.id] && item.coverPreviewDataUri) {
+            return [{
+              label: 'الغلاف الرسمي',
+              previewDataUri: item.coverPreviewDataUri,
+              driveFileId: item.coverDriveFileId,
+              fileName: item.coverFileName,
+              localRelPath: item.coverLocalRelPath,
+            }];
+          }
+          const kfs = item.keyframes || [];
+          if (kfs.length > 0) {
+            return kfs.map((k, idx) => ({
+              label: k.label || ('لقطة ' + (idx + 1) + ' / ' + kfs.length),
+              previewDataUri: k.previewDataUri,
+              driveFileId: item.coverDriveFileId,
+              fileName: item.videoFileName,
+              localRelPath: item.videoLocalRelPath,
+            }));
+          }
+          return [{
+            label: 'الغلاف',
+            previewDataUri: item.coverPreviewDataUri || '',
+            driveFileId: item.coverDriveFileId,
+            fileName: item.coverFileName,
+            localRelPath: item.coverLocalRelPath,
+          }];
+        }
+        return [{
+          label: '01 / 01',
+          previewDataUri: item.previewDataUri || '',
+          driveFileId: item.driveFileId,
+          fileName: item.fileName,
+          localRelPath: item.localRelPath,
+        }];
+      }
+
+      function triggerDownloadUrl(url, fileName) {
+        if (!url || url === '#') {
+          showToast('معرّف Google Drive غير متوفر لهذا الملف');
+          return;
+        }
+        const iframe = document.createElement('iframe');
+        iframe.style.display = 'none';
+        iframe.setAttribute('aria-hidden', 'true');
+        iframe.src = url;
+        document.body.appendChild(iframe);
+        setTimeout(() => iframe.remove(), 25000);
+      }
+
+      function triggerSequentialCarouselDownload(item) {
+        const slides = item.slides || [];
+        if (slides.length === 0) return;
+        showToast('جاري تحضير تحميل ' + slides.length + ' شرائح (@2x PNG)...');
+        slides.forEach((slide, idx) => {
+          setTimeout(() => {
+            showToast('جاري تحميل الشريحة ' + (idx + 1) + ' من ' + slides.length + '...');
+            triggerDownloadUrl(driveDownloadUrl(slide.driveFileId), slide.fileName);
+          }, idx * 800);
+        });
+      }
+
+      async function copyText(text, successMsg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg);
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast(successMsg);
+        }
+      }
+
+      function updateProgressAndCounts() {
+        const items = DATA.items || [];
+        let scheduledCount = 0;
+        let visualCount = 0;
+        let motionCount = 0;
+
+        for (const item of items) {
+          const eff = getEffectiveItem(item);
+          if (eff.scheduled) scheduledCount++;
+          if (item.category === 'motion-reels') motionCount++;
+          else visualCount++;
+        }
+
+        const total = items.length;
+        const pendingCount = total - scheduledCount;
+        const pct = total > 0 ? Math.round((scheduledCount / total) * 100) : 0;
+
+        document.getElementById('cnt-all').textContent = String(total);
+        document.getElementById('cnt-pending').textContent = String(pendingCount);
+        document.getElementById('cnt-scheduled').textContent = String(scheduledCount);
+        document.getElementById('cnt-visual').textContent = String(visualCount);
+        document.getElementById('cnt-motion').textContent = String(motionCount);
+
+        const labelEl = document.getElementById('progress-label');
+        labelEl.innerHTML = 'تقدّم الجدولة: <bdi dir="ltr">' + scheduledCount + ' / ' + total + '</bdi> تمت جدولته';
+        document.getElementById('progress-fill').style.width = pct + '%';
+        document.getElementById('progress-pct').textContent = pct + '%';
+        document.getElementById('progress-track').setAttribute('aria-valuenow', String(pct));
+      }
+
+      function renderBatchPills() {
+        const container = document.getElementById('batch-pills');
+        container.innerHTML = '';
+
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'batch-pill' + (state.batchFilter === 'all' ? ' is-active' : '');
+        allBtn.textContent = 'كل الدفعات';
+        allBtn.addEventListener('click', () => {
+          state.batchFilter = 'all';
+          renderBatchPills();
+          renderGrid();
+        });
+        container.appendChild(allBtn);
+
+        for (const batch of DATA.batches || []) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'batch-pill' + (state.batchFilter === batch.folderCode ? ' is-active' : '');
+          const divColor = (DATA.divisionColors && DATA.divisionColors[batch.divisionPrefix]) || '';
+          if (divColor) btn.style.setProperty('--div-color', divColor);
+          const prefixLabel = batch.divisionPrefix ? batch.divisionPrefix + ' • ' : '';
+          btn.innerHTML = '<bdi dir="ltr">' + prefixLabel + batch.batchCode + '</bdi> (' + batch.count + ')';
+          btn.addEventListener('click', () => {
+            state.batchFilter = state.batchFilter === batch.folderCode ? 'all' : batch.folderCode;
+            renderBatchPills();
+            renderGrid();
+          });
+          container.appendChild(btn);
+        }
+      }
+
+      function matchesFilters(item) {
+        const eff = getEffectiveItem(item);
+        if (state.filter === 'pending' && eff.scheduled) return false;
+        if (state.filter === 'scheduled' && !eff.scheduled) return false;
+        if (state.filter === 'visual' && item.category === 'motion-reels') return false;
+        if (state.filter === 'motion' && item.category !== 'motion-reels') return false;
+        if (state.batchFilter !== 'all' && item.folderCode !== state.batchFilter) return false;
+
+        const q = state.search.trim().toLowerCase();
+        if (q) {
+          const hay = [
+            item.code,
+            item.batchCode,
+            item.folderCode,
+            item.divisionPrefix,
+            item.title,
+            eff.caption,
+            eff.suggestedSlot,
+            ...(eff.platforms || []),
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }
+
+      function openLightbox(itemId) {
+        const item = (DATA.items || []).find((i) => i.id === itemId);
+        if (!item) return;
+        state.lightboxItemId = itemId;
+        updateLightbox();
+        document.getElementById('lightbox').classList.add('is-open');
+      }
+
+      function closeLightbox() {
+        state.lightboxItemId = null;
+        document.getElementById('lightbox').classList.remove('is-open');
+      }
+
+      function updateLightbox() {
+        const item = (DATA.items || []).find((i) => i.id === state.lightboxItemId);
+        if (!item) return;
+        const frames = getPreviewFrames(item);
+        const idx = Math.max(0, Math.min(state.activeIndexByItem[item.id] || 0, frames.length - 1));
+        const frame = frames[idx];
+
+        document.getElementById('lightbox-title').textContent = item.code + ' — ' + item.title;
+        document.getElementById('lightbox-img').src = frame.previewDataUri || '';
+        document.getElementById('lightbox-counter').textContent = frame.label || '';
+        const prevBtn = document.getElementById('lightbox-prev');
+        const nextBtn = document.getElementById('lightbox-next');
+        prevBtn.style.display = frames.length > 1 ? '' : 'none';
+        nextBtn.style.display = frames.length > 1 ? '' : 'none';
+
+        const dlLink = document.getElementById('lightbox-dl');
+        const targetId = item.kind === 'motion-reel' ? item.coverDriveFileId : frame.driveFileId;
+        dlLink.href = driveDownloadUrl(targetId);
+        dlLink.textContent = item.kind === 'motion-reel' ? '⬇ تحميل الغلاف (@2x PNG)' : '⬇ تحميل الأصلي (@2x PNG)';
+      }
+
+      function stepFrame(item, delta) {
+        const frames = getPreviewFrames(item);
+        if (frames.length <= 1) return;
+        const cur = state.activeIndexByItem[item.id] || 0;
+        const next = (cur + delta + frames.length) % frames.length;
+        state.activeIndexByItem[item.id] = next;
+        updateCardMedia(item);
+        if (state.lightboxItemId === item.id) updateLightbox();
+      }
+
+      function updateCardMedia(item) {
+        const card = document.querySelector('[data-item-id="' + item.id + '"]');
+        if (!card) return;
+        const frames = getPreviewFrames(item);
+        const idx = Math.max(0, Math.min(state.activeIndexByItem[item.id] || 0, frames.length - 1));
+        const active = frames[idx];
+
+        const img = card.querySelector('.stage-img');
+        if (img && active.previewDataUri) img.src = active.previewDataUri;
+
+        const counter = card.querySelector('.slide-counter');
+        if (counter) counter.textContent = active.label;
+
+        card.querySelectorAll('.s-dot').forEach((dot, dIdx) => {
+          dot.classList.toggle('is-active', dIdx === idx);
+        });
+
+        const activeSlideDl = card.querySelector('.js-active-slide-dl');
+        if (activeSlideDl) {
+          activeSlideDl.href = driveDownloadUrl(active.driveFileId);
+        }
+
+        const localPathEl = card.querySelector('.local-path-code');
+        const openLocalEl = card.querySelector('.js-open-local');
+        if (localPathEl) localPathEl.textContent = active.localRelPath || '';
+        if (openLocalEl && active.localRelPath) openLocalEl.href = './' + active.localRelPath;
+      }
+
+      function buildCard(item) {
+        const eff = getEffectiveItem(item);
+        const card = document.createElement('article');
+        card.className = 'card' + (eff.scheduled ? ' is-scheduled' : '') + (eff.isEdited ? ' is-edited' : '');
+        card.setAttribute('data-item-id', item.id);
+        const divColor = (DATA.divisionColors && DATA.divisionColors[item.divisionPrefix]) || '';
+        if (divColor) card.style.setProperty('--div-color', divColor);
+
+        // Header
+        const head = document.createElement('div');
+        head.className = 'card-head';
+
+        const badges = document.createElement('div');
+        badges.className = 'card-badges';
+
+        const kindLabel = item.kind === 'carousel'
+          ? 'كاروسيل • ' + (item.slides?.length || 0) + ' شرائح'
+          : item.kind === 'motion-reel'
+            ? 'ريل موشن • ' + Math.round(item.durationSec || 0) + 'ث'
+            : 'بوست مفرد';
+
+        const themeLabel = item.theme === 'light' ? 'فاتح' : 'داكن';
+        const themeClass = item.theme === 'light' ? 'badge--theme-light' : 'badge--theme-dark';
+        const batchLabel = (item.divisionPrefix ? item.divisionPrefix + ' • ' : '') + item.batchCode;
+
+        badges.innerHTML =
+          '<span class="badge badge--code ltr">' + item.code + '</span>' +
+          '<span class="badge badge--batch ltr">' + batchLabel + '</span>' +
+          '<span class="badge">' + kindLabel + '</span>' +
+          '<span class="badge ' + themeClass + '">' + themeLabel + '</span>' +
+          (eff.scheduled ? '<span class="badge badge--scheduled">✓ تمت الجدولة</span>' : '');
+
+        const titleEl = document.createElement('h2');
+        titleEl.className = 'card-title';
+        titleEl.textContent = item.title;
+
+        const slotRow = document.createElement('div');
+        slotRow.className = 'card-slot-platforms';
+        const slotEl = document.createElement('span');
+        slotEl.className = 'slot-badge';
+        slotEl.textContent = eff.suggestedSlot ? '⏱ ' + eff.suggestedSlot : '';
+
+        const platWrap = document.createElement('div');
+        platWrap.className = 'platform-toggles';
+        for (const p of ALL_PLATFORMS) {
+          const pb = document.createElement('button');
+          pb.type = 'button';
+          pb.className = 'plat-btn ltr' + (eff.platforms.includes(p) ? ' is-on' : '');
+          pb.textContent = PLATFORM_LABELS[p];
+          pb.addEventListener('click', () => {
+            const cur = getEffectiveItem(item).platforms;
+            const next = cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p];
+            setItemOverride(item.id, { platforms: next });
+            pb.classList.toggle('is-on', next.includes(p));
+          });
+          platWrap.appendChild(pb);
+        }
+        slotRow.append(slotEl, platWrap);
+        head.append(badges, titleEl, slotRow);
+
+        // Preview Stage
+        const stageWrap = document.createElement('div');
+        stageWrap.className = 'stage-wrap';
+        const frames = getPreviewFrames(item);
+        const curIdx = Math.max(0, Math.min(state.activeIndexByItem[item.id] || 0, frames.length - 1));
+        const activeFrame = frames[curIdx];
+
+        const mediaBox = document.createElement('div');
+        mediaBox.className = 'stage-media-box';
+
+        if (item.kind === 'motion-reel' && state.playingVideoByItem[item.id]) {
+          const vid = document.createElement('video');
+          vid.className = 'stage-video';
+          vid.controls = true;
+          vid.autoplay = true;
+          vid.playsInline = true;
+          vid.poster = item.coverPreviewDataUri || '';
+          vid.src = './' + item.videoLocalRelPath;
+          vid.addEventListener('error', () => {
+            const fb = document.createElement('div');
+            fb.className = 'local-video-fallback';
+            fb.innerHTML = 'تعذّر تشغيل ملف <bdi dir="ltr">MP4</bdi> محلياً لأن الملف غير موجود بجانب الصفحة. اضغط «⬇ تحميل الفيديو الأصلي (<bdi dir="ltr">60fps MP4</bdi>)» أدناه أو افتح الصفحة من مجلد <bdi dir="ltr">Google Drive for Desktop</bdi>.';
+            mediaBox.innerHTML = '';
+            mediaBox.appendChild(fb);
+          });
+          mediaBox.appendChild(vid);
+        } else {
+          const img = document.createElement('img');
+          img.className = 'stage-img';
+          img.src = activeFrame.previewDataUri || '';
+          img.alt = item.title;
+          img.loading = 'lazy';
+          img.addEventListener('click', () => openLightbox(item.id));
+          const hint = document.createElement('span');
+          hint.className = 'stage-hint';
+          hint.textContent = 'معاينة سريعة — حمّل الأصل للنشر';
+          mediaBox.append(img, hint);
+        }
+        stageWrap.appendChild(mediaBox);
+
+        if (frames.length > 1 || item.kind === 'motion-reel') {
+          const nav = document.createElement('div');
+          nav.className = 'stage-nav';
+
+          const flipper = document.createElement('div');
+          flipper.className = 'flipper';
+
+          if (frames.length > 1) {
+            const prevBtn = document.createElement('button');
+            prevBtn.type = 'button';
+            prevBtn.className = 'flip-btn';
+            prevBtn.textContent = '‹ السابق';
+            prevBtn.addEventListener('click', () => stepFrame(item, -1));
+
+            const counter = document.createElement('span');
+            counter.className = 'slide-counter';
+            counter.textContent = activeFrame.label;
+
+            const nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.className = 'flip-btn';
+            nextBtn.textContent = 'التالي ›';
+            nextBtn.addEventListener('click', () => stepFrame(item, 1));
+
+            flipper.append(prevBtn, counter, nextBtn);
+          } else if (item.kind === 'motion-reel') {
+            const counter = document.createElement('span');
+            counter.className = 'slide-counter';
+            counter.textContent = activeFrame.label;
+            flipper.appendChild(counter);
+          }
+
+          nav.appendChild(flipper);
+
+          if (frames.length > 1 && item.kind === 'carousel') {
+            const dots = document.createElement('div');
+            dots.className = 'slide-dots';
+            frames.forEach((_, dIdx) => {
+              const dot = document.createElement('button');
+              dot.type = 'button';
+              dot.className = 's-dot' + (dIdx === curIdx ? ' is-active' : '');
+              dot.setAttribute('aria-label', 'شريحة ' + (dIdx + 1));
+              dot.addEventListener('click', () => {
+                state.activeIndexByItem[item.id] = dIdx;
+                updateCardMedia(item);
+              });
+              dots.appendChild(dot);
+            });
+            nav.appendChild(dots);
+          }
+
+          if (item.kind === 'motion-reel') {
+            const reelControls = document.createElement('div');
+            reelControls.className = 'flipper';
+
+            const coverBtn = document.createElement('button');
+            coverBtn.type = 'button';
+            coverBtn.className = 'flip-btn';
+            coverBtn.textContent = state.reelShowCoverByItem[item.id] ? 'عرض اللقطات' : 'عرض الغلاف';
+            coverBtn.addEventListener('click', () => {
+              state.playingVideoByItem[item.id] = false;
+              state.reelShowCoverByItem[item.id] = !state.reelShowCoverByItem[item.id];
+              state.activeIndexByItem[item.id] = 0;
+              renderGrid();
+            });
+
+            const playBtn = document.createElement('button');
+            playBtn.type = 'button';
+            playBtn.className = 'flip-btn';
+            playBtn.textContent = state.playingVideoByItem[item.id] ? 'إيقاف الفيديو' : '▶ تشغيل MP4 محلياً';
+            playBtn.addEventListener('click', () => {
+              state.playingVideoByItem[item.id] = !state.playingVideoByItem[item.id];
+              renderGrid();
+            });
+
+            reelControls.append(coverBtn, playBtn);
+            nav.appendChild(reelControls);
+          }
+
+          stageWrap.appendChild(nav);
+        }
+
+        // Full-Res Download Bar
+        const dlBar = document.createElement('div');
+        dlBar.className = 'dl-bar';
+        const dlRow = document.createElement('div');
+        dlRow.className = 'dl-primary-row';
+
+        if (item.kind === 'carousel') {
+          const dlActive = document.createElement('a');
+          dlActive.className = 'dl-btn dl-btn--accent js-active-slide-dl';
+          dlActive.href = driveDownloadUrl(activeFrame.driveFileId);
+          dlActive.target = '_blank';
+          dlActive.rel = 'noopener';
+          dlActive.textContent = '⬇ تحميل هذه الشريحة (@2x)';
+
+          const dlAll = document.createElement('button');
+          dlAll.type = 'button';
+          dlAll.className = 'dl-btn';
+          dlAll.textContent = '⬇ تحميل كل الشرائح (@2x)';
+          dlAll.addEventListener('click', () => triggerSequentialCarouselDownload(item));
+
+          const openFolder = document.createElement('a');
+          openFolder.className = 'dl-btn';
+          openFolder.href = driveFolderUrl(item.driveFolderId);
+          openFolder.target = '_blank';
+          openFolder.rel = 'noopener';
+          openFolder.textContent = 'فتح مجلد الكاروسيل في Drive';
+
+          dlRow.append(dlActive, dlAll, openFolder);
+        } else if (item.kind === 'motion-reel') {
+          const dlVid = document.createElement('a');
+          dlVid.className = 'dl-btn dl-btn--accent';
+          dlVid.href = driveDownloadUrl(item.videoDriveFileId);
+          dlVid.target = '_blank';
+          dlVid.rel = 'noopener';
+          dlVid.textContent = '⬇ تحميل الفيديو الأصلي (60fps MP4)';
+
+          const dlCov = document.createElement('a');
+          dlCov.className = 'dl-btn';
+          dlCov.href = driveDownloadUrl(item.coverDriveFileId);
+          dlCov.target = '_blank';
+          dlCov.rel = 'noopener';
+          dlCov.textContent = '⬇ تحميل الغلاف (@2x PNG)';
+
+          dlRow.append(dlVid, dlCov);
+        } else {
+          const dlSingle = document.createElement('a');
+          dlSingle.className = 'dl-btn dl-btn--accent';
+          dlSingle.href = driveDownloadUrl(item.driveFileId);
+          dlSingle.target = '_blank';
+          dlSingle.rel = 'noopener';
+          dlSingle.textContent = '⬇ تحميل الأصلي (@2x PNG)';
+          dlRow.appendChild(dlSingle);
+        }
+
+        const localRel = item.kind === 'motion-reel'
+          ? item.videoLocalRelPath
+          : (activeFrame.localRelPath || item.localRelPath || '');
+
+        const localRow = document.createElement('div');
+        localRow.className = 'dl-local-row';
+
+        const pathSpan = document.createElement('span');
+        pathSpan.className = 'local-path-code mono ltr';
+        pathSpan.title = localRel;
+        pathSpan.textContent = localRel;
+
+        const localActs = document.createElement('div');
+        localActs.className = 'local-actions';
+
+        const copyPathBtn = document.createElement('button');
+        copyPathBtn.type = 'button';
+        copyPathBtn.className = 'mini-link';
+        copyPathBtn.textContent = 'نسخ المسار المحلي';
+        copyPathBtn.addEventListener('click', () => {
+          const curFrames = getPreviewFrames(item);
+          const curPath = item.kind === 'motion-reel'
+            ? item.videoLocalRelPath
+            : (curFrames[state.activeIndexByItem[item.id] || 0]?.localRelPath || item.localRelPath || '');
+          copyText(curPath, 'تم نسخ المسار المحلي ✓');
+        });
+
+        const openLocalLink = document.createElement('a');
+        openLocalLink.className = 'mini-link js-open-local';
+        openLocalLink.href = './' + localRel;
+        openLocalLink.target = '_blank';
+        openLocalLink.rel = 'noopener';
+        openLocalLink.textContent = 'فتح محلياً';
+
+        localActs.append(copyPathBtn, openLocalLink);
+        localRow.append(pathSpan, localActs);
+        dlBar.append(dlRow, localRow);
+
+        // Caption + Controls
+        const body = document.createElement('div');
+        body.className = 'card-body';
+
+        const capMeta = document.createElement('div');
+        capMeta.className = 'caption-meta';
+
+        const charCount = document.createElement('span');
+        charCount.innerHTML = '<bdi dir="ltr">' + eff.caption.length + '</bdi> حرف';
+
+        const statusGrp = document.createElement('div');
+        statusGrp.className = 'caption-status-group';
+
+        const editedTag = document.createElement('span');
+        editedTag.className = 'edited-tag';
+        editedTag.textContent = 'تم التعديل';
+
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'mini-link';
+        resetBtn.textContent = 'استعادة النص الأصلي';
+
+        statusGrp.append(editedTag, resetBtn);
+        capMeta.append(charCount, statusGrp);
+
+        const textarea = document.createElement('textarea');
+        textarea.className = 'caption-area';
+        textarea.dir = 'rtl';
+        textarea.value = eff.caption;
+        textarea.addEventListener('input', () => {
+          const val = textarea.value;
+          setItemOverride(item.id, { caption: val });
+          charCount.innerHTML = '<bdi dir="ltr">' + val.length + '</bdi> حرف';
+          card.classList.toggle('is-edited', val !== (item.caption || ''));
+        });
+
+        resetBtn.addEventListener('click', () => {
+          const orig = item.caption || '';
+          textarea.value = orig;
+          setItemOverride(item.id, { caption: orig });
+          charCount.innerHTML = '<bdi dir="ltr">' + orig.length + '</bdi> حرف';
+          card.classList.remove('is-edited');
+          showToast('تمت استعادة النص الأصلي ✓');
+        });
+
+        const footerActs = document.createElement('div');
+        footerActs.className = 'card-footer-actions';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'copy-btn';
+        copyBtn.textContent = 'نسخ النص (Copy)';
+        copyBtn.addEventListener('click', async () => {
+          await copyText(textarea.value, 'تم نسخ الكابشن للحافظة ✓');
+          copyBtn.textContent = 'تم النسخ ✓';
+          setTimeout(() => { copyBtn.textContent = 'نسخ النص (Copy)'; }, 1500);
+        });
+
+        const schedBtn = document.createElement('button');
+        schedBtn.type = 'button';
+        schedBtn.className = 'sched-btn';
+        schedBtn.textContent = eff.scheduled ? '✓ تمت الجدولة' : 'تمت الجدولة (Scheduled)';
+        schedBtn.addEventListener('click', () => {
+          const next = !getEffectiveItem(item).scheduled;
+          setItemOverride(item.id, { scheduled: next });
+          updateProgressAndCounts();
+          renderGrid();
+          showToast(next ? 'تم تأكيد جدولة ' + item.code + ' ✓' : 'أُعيد ' + item.code + ' لقائمة المتبقي');
+        });
+
+        footerActs.append(copyBtn, schedBtn);
+        body.append(capMeta, textarea, footerActs);
+
+        card.append(head, stageWrap, dlBar, body);
+        return card;
+      }
+
+      function renderGrid() {
+        const grid = document.getElementById('hub-grid');
+        grid.innerHTML = '';
+        const filtered = (DATA.items || []).filter(matchesFilters);
+        if (filtered.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'لا توجد عناصر مطابقة للفلتر أو البحث الحالي.';
+          grid.appendChild(empty);
+          return;
+        }
+        const frag = document.createDocumentFragment();
+        for (const item of filtered) {
+          frag.appendChild(buildCard(item));
+        }
+        grid.appendChild(frag);
+      }
+
+      function buildUpdatedHtmlString() {
+        const payloadJson = JSON.stringify(state.overrides, null, 2).replace(/<\/script/gi, '<\\/script');
+        const markerRe = /\/\*__HUB_SAVED_OVERRIDES_START__\*\/[\s\S]*?\/\*__HUB_SAVED_OVERRIDES_END__\*\//;
+        const replacement =
+          '/*__HUB_SAVED_OVERRIDES_START__*/\nwindow.HUB_SAVED_OVERRIDES = ' +
+          payloadJson +
+          ';\n/*__HUB_SAVED_OVERRIDES_END__*/';
+        if (!markerRe.test(PRISTINE_DOC_HTML)) {
+          throw new Error('Missing overrides markers in HTML shell');
+        }
+        return PRISTINE_DOC_HTML.replace(markerRe, () => replacement);
+      }
+
+      async function saveUpdatedHtml() {
+        try {
+          const htmlOut = buildUpdatedHtmlString();
+          if (typeof window.showSaveFilePicker === 'function') {
+            try {
+              if (!state.fileHandle) {
+                state.fileHandle = await window.showSaveFilePicker({
+                  suggestedName: 'publishing-hub.html',
+                  types: [{ description: 'HTML Document', accept: { 'text/html': ['.html'] } }],
+                });
+              }
+              const writable = await state.fileHandle.createWritable();
+              await writable.write(htmlOut);
+              await writable.close();
+              clearDirty();
+              showToast('تم حفظ ملف publishing-hub.html بالتعديلات بنجاح ✓');
+              return;
+            } catch (pickerErr) {
+              if (pickerErr && pickerErr.name === 'AbortError') return;
+              state.fileHandle = null;
+            }
+          }
+
+          const blob = new Blob([htmlOut], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'publishing-hub.html';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          clearDirty();
+          showToast('تم تنزيل النسخة المحدّثة من publishing-hub.html ✓');
+        } catch (err) {
+          showToast('تعذّر الحفظ: ' + (err?.message || err));
+        }
+      }
+
+      function csvCell(val) {
+        const str = String(val ?? '');
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+
+      function exportCsv() {
+        const headers = [
+          'الكود',
+          'الدفعة',
+          'القسم',
+          'النوع',
+          'العنوان',
+          'الحالة',
+          'المنصات',
+          'الموعد المقترح',
+          'النص (Caption)',
+          'اسم الملف',
+          'رابط التحميل المباشر',
+          'رابط المجلد',
+          'المسار المحلي',
+        ];
+        const rows = [headers.map(csvCell).join(',')];
+
+        for (const item of DATA.items || []) {
+          const eff = getEffectiveItem(item);
+          const primaryFile = item.kind === 'carousel'
+            ? (item.slides?.[0]?.fileName || '')
+            : item.kind === 'motion-reel'
+              ? (item.videoFileName || '')
+              : (item.fileName || '');
+          const primaryId = item.kind === 'carousel'
+            ? (item.slides?.[0]?.driveFileId || '')
+            : item.kind === 'motion-reel'
+              ? (item.videoDriveFileId || '')
+              : (item.driveFileId || '');
+          const localRel = item.kind === 'motion-reel'
+            ? item.videoLocalRelPath
+            : (item.kind === 'carousel' ? item.slides?.[0]?.localRelPath : item.localRelPath) || '';
+
+          rows.push([
+            item.code,
+            item.folderCode,
+            item.divisionPrefix || '-',
+            item.kind,
+            item.title,
+            eff.scheduled ? 'تمت الجدولة' : 'متبقي',
+            (eff.platforms || []).join(' | '),
+            eff.suggestedSlot,
+            eff.caption,
+            primaryFile,
+            driveDownloadUrl(primaryId),
+            driveFolderUrl(item.driveFolderId),
+            localRel,
+          ].map(csvCell).join(','));
+        }
+
+        const csvContent = '\uFEFF' + rows.join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'publishing-schedule_' + (DATA.brand || 'studio') + '_' + (DATA.deliveryMonth || 'month') + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('تم تصدير جدول النشر CSV بنجاح ✓');
+      }
+
+      function backupJson() {
+        const payload = {
+          brand: DATA.brand,
+          deliveryMonth: DATA.deliveryMonth,
+          exportedAt: new Date().toISOString(),
+          overrides: state.overrides,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'hub-backup_' + (DATA.brand || 'studio') + '_' + (DATA.deliveryMonth || 'month') + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('تم حفظ النسخة الاحتياطية JSON ✓');
+      }
+
+      function initHub() {
+        loadInitialOverrides();
+        updateProgressAndCounts();
+        renderBatchPills();
+        renderGrid();
+
+        document.querySelectorAll('#type-status-pills .pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('#type-status-pills .pill').forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            state.filter = btn.getAttribute('data-filter') || 'all';
+            renderGrid();
+          });
+        });
+
+        document.getElementById('search-input').addEventListener('input', (e) => {
+          state.search = e.target.value || '';
+          renderGrid();
+        });
+
+        document.getElementById('btn-save-html').addEventListener('click', saveUpdatedHtml);
+        document.getElementById('btn-export-csv').addEventListener('click', exportCsv);
+        document.getElementById('btn-backup-json').addEventListener('click', backupJson);
+
+        const restoreBtn = document.getElementById('btn-restore-json');
+        const restoreInput = document.getElementById('restore-json-input');
+        restoreBtn.addEventListener('click', () => restoreInput.click());
+        restoreInput.addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const parsed = JSON.parse(await file.text());
+            const incoming = parsed?.overrides && typeof parsed.overrides === 'object' ? parsed.overrides : parsed;
+            if (!incoming || typeof incoming !== 'object') throw new Error('Invalid JSON');
+            state.overrides = { ...state.overrides, ...incoming };
+            persistLocal();
+            markDirty();
+            updateProgressAndCounts();
+            renderGrid();
+            showToast('تمت استعادة التعديلات من ملف JSON ✓');
+          } catch (_) {
+            showToast('ملف JSON غير صالح');
+          } finally {
+            restoreInput.value = '';
+          }
+        });
+
+        document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
+        document.getElementById('lightbox').addEventListener('click', (e) => {
+          if (e.target.id === 'lightbox') closeLightbox();
+        });
+        document.getElementById('lightbox-prev').addEventListener('click', () => {
+          const item = (DATA.items || []).find((i) => i.id === state.lightboxItemId);
+          if (item) stepFrame(item, -1);
+        });
+        document.getElementById('lightbox-next').addEventListener('click', () => {
+          const item = (DATA.items || []).find((i) => i.id === state.lightboxItemId);
+          if (item) stepFrame(item, 1);
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (!state.lightboxItemId) return;
+          const item = (DATA.items || []).find((i) => i.id === state.lightboxItemId);
+          if (e.key === 'Escape') closeLightbox();
+          else if (e.key === 'ArrowRight' && item) stepFrame(item, -1);
+          else if (e.key === 'ArrowLeft' && item) stepFrame(item, 1);
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        PRISTINE_DOC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        initHub();
+      });
+    })();
+  </script>
+</body>
+</html>

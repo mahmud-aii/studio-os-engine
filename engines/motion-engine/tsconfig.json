@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@active-custom-scene": ["./src/scenes/FallbackCustomScene.tsx"],
+      "@studio-os/motion-engine/editorial": ["./src/editorial/index.ts"],
+      "@motion-editorial": ["./src/editorial/index.ts"],
+      "@studio-os/shared-fonts": ["../../packages/shared-fonts/index.ts"],
+      "remotion": ["./node_modules/remotion"],
+      "react": ["./node_modules/@types/react"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "../../orders/active/motion/**/*.ts",
+    "../../orders/active/motion/**/*.tsx"
+  ]
+}

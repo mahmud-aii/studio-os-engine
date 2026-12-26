@@ -1,0 +1,28 @@
+name: Engine CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Typecheck, Schema & Unit Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm order:check -- --all-brands
+      - run: pnpm queue:validate templates/daily-queue.example.json
+      - run: python3 scripts/cloud-tts-align.py --self-test
+      - run: pnpm test

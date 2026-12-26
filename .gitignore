@@ -1,0 +1,22 @@
+node_modules/
+.cache/
+out/
+dist/
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Ephemeral active order workspaces
+orders/active/visual/*
+!orders/active/visual/.gitkeep
+orders/active/motion/*
+!orders/active/motion/.gitkeep
+
+# Hydrated runtime brand packs from Drive (never commit real brand assets)
+brands/*
+!brands/_demo
+!brands/_demo/**
