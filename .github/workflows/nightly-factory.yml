@@ -398,7 +398,7 @@ jobs:
             MONTH=$(jq -r ".visualJobs[$i].month" /tmp/plan.json)
             MARKER=$(jq -r ".visualJobs[$i].marker" /tmp/plan.json)
 
-            pnpm brand:pull -- --brand="$BRAND" >/dev/null
+            pnpm --silent brand:pull -- --brand="$BRAND" >/dev/null
             find orders/active/visual -mindepth 1 ! -name '.gitkeep' -exec rm -rf {} +
 
             if [ "$SRC" = "pending" ]; then
@@ -406,7 +406,7 @@ jobs:
               QIDX=$(jq -r ".visualJobs[$i].queueIndex" /tmp/plan.json)
               rclone copyto "${DRIVE_ROOT}/01-INBOX/queue/pending/${QFILE}" "/tmp/pending-q.json" \
                 --tpslimit 4 --retries 5
-              pnpm queue:validate "/tmp/pending-q.json" \
+              pnpm --silent queue:validate "/tmp/pending-q.json" \
                 --queue-index="$QIDX" \
                 --emit-visual-order="orders/active/visual/order.json" >/dev/null
               rm -f /tmp/pending-q.json
@@ -417,13 +417,13 @@ jobs:
                 "orders/active/visual/order.json" --tpslimit 4 --retries 5
             fi
 
-            pnpm media:pull -- --engine=visual >/dev/null
-            pnpm order:check -- --engine=visual >/dev/null
-            pnpm render:visual >/dev/null
-            pnpm media:quarantine-superseded -- --engine=visual >/dev/null
-            pnpm media:push-deliveries -- --engine=visual --skip-quarantine >/dev/null
-            pnpm hub:build -- --engine=visual --manifest-only >/dev/null
-            pnpm media:archive-inbox -- --engine=visual >/dev/null
+            pnpm --silent media:pull -- --engine=visual >/dev/null
+            pnpm --silent order:check -- --engine=visual >/dev/null
+            pnpm --silent render:visual >/dev/null
+            pnpm --silent media:quarantine-superseded -- --engine=visual >/dev/null
+            pnpm --silent media:push-deliveries -- --engine=visual --skip-quarantine >/dev/null
+            pnpm --silent hub:build -- --engine=visual --manifest-only >/dev/null
+            pnpm --silent media:archive-inbox -- --engine=visual >/dev/null
 
             jq -n --arg b "$BRAND" --arg m "$MONTH" '{status:"ok",brand:$b,month:$m}' > "/tmp/${MARKER}"
             rclone copyto "/tmp/${MARKER}" \
@@ -537,7 +537,7 @@ jobs:
           ISO_MARKER=$(printf '%s' "$JOB_JSON" | jq -r '.isolatedMarker')
 
           # Hydrate brand pack without exposing Gemini secrets to Node child process
-          env -u GEMINI_API_KEY -u GEMINI_API_KEYS_JSON pnpm brand:pull -- --brand="$BRAND" >/dev/null
+          env -u GEMINI_API_KEY -u GEMINI_API_KEYS_JSON pnpm --silent brand:pull -- --brand="$BRAND" >/dev/null
 
           find orders/active/motion -mindepth 1 ! -name '.gitkeep' -exec rm -rf {} +
           mkdir -p .cache/media/audio .cache/media/images .cache/media/videos
@@ -560,7 +560,7 @@ jobs:
               --tpslimit 4 --retries 5
 
             # Validate queue schema & brand compliance before TTS synthesis
-            env -u GEMINI_API_KEY -u GEMINI_API_KEYS_JSON pnpm queue:validate "/tmp/pending-q.json" \
+            env -u GEMINI_API_KEY -u GEMINI_API_KEYS_JSON pnpm --silent queue:validate "/tmp/pending-q.json" \
               --queue-index="$QIDX" >/dev/null
 
             # Check if pre-supplied WAV already exists in 01-INBOX/audio/
@@ -654,14 +654,14 @@ jobs:
             exit 1
           fi
 
-          pnpm media:pull -- --engine=motion >/dev/null
-          pnpm foley:ensure >/dev/null
-          pnpm order:check -- --engine=motion >/dev/null
-          pnpm render:motion >/dev/null
-          pnpm media:quarantine-superseded -- --engine=motion >/dev/null
-          pnpm media:push-deliveries -- --engine=motion --skip-quarantine >/dev/null
-          pnpm hub:build -- --engine=motion --manifest-only >/dev/null
-          pnpm media:archive-inbox -- --engine=motion >/dev/null
+          pnpm --silent media:pull -- --engine=motion >/dev/null
+          pnpm --silent foley:ensure >/dev/null
+          pnpm --silent order:check -- --engine=motion >/dev/null
+          pnpm --silent render:motion >/dev/null
+          pnpm --silent media:quarantine-superseded -- --engine=motion >/dev/null
+          pnpm --silent media:push-deliveries -- --engine=motion --skip-quarantine >/dev/null
+          pnpm --silent hub:build -- --engine=motion --manifest-only >/dev/null
+          pnpm --silent media:archive-inbox -- --engine=motion >/dev/null
 
           jq -n --arg b "$BRAND" --arg m "$MONTH" '{status:"ok",brand:$b,month:$m}' > "/tmp/${MARKER}"
           rclone copyto "/tmp/${MARKER}" \
@@ -764,8 +764,8 @@ jobs:
           for (( h=0; h<HUB_COUNT; h++ )); do
             BRAND=$(printf '%s' "$TOUCHED_JSON" | jq -r ".[$h].brand")
             MONTH=$(printf '%s' "$TOUCHED_JSON" | jq -r ".[$h].month")
-            pnpm brand:pull -- --brand="$BRAND" >/dev/null
-            pnpm hub:build -- --compile-only --brand="$BRAND" --month="$MONTH" >/dev/null
+            pnpm --silent brand:pull -- --brand="$BRAND" >/dev/null
+            pnpm --silent hub:build -- --compile-only --brand="$BRAND" --month="$MONTH" >/dev/null
             echo "[hub-job #$((h + 1))] OK"
           done
 

@@ -445,13 +445,41 @@ class ArabicTranscriber:
             )
         return self._fw_model
 
+    @staticmethod
+    def _decode_wav_16khz_f32(wav_path: pathlib.Path) -> Any:
+        import numpy as np
+
+        proc = subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-threads",
+                "0",
+                "-i",
+                str(wav_path),
+                "-f",
+                "f32le",
+                "-ac",
+                "1",
+                "-acodec",
+                "pcm_f32le",
+                "-ar",
+                "16000",
+                "-",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return np.frombuffer(proc.stdout, dtype=np.float32).copy()
+
     def transcribe(self, wav_path: pathlib.Path, align_words: bool = True) -> dict[str, Any]:
         if self.mode == "gemini-transcribe-1":
             return self._transcribe_via_gemini(wav_path)
 
         model = self._ensure_faster_whisper()
+        audio_f32 = self._decode_wav_16khz_f32(wav_path)
         segments_iter, _ = model.transcribe(
-            str(wav_path),
+            audio_f32,
             language="ar",
             beam_size=5,
             word_timestamps=align_words,
@@ -963,7 +991,8 @@ def process_single_reel(
             encoding="utf-8",
         )
         print(
-            f"[tts-align] reel={rcode} status=OK dur={trimmed_dur}s words={len(tx_final['words'])} fps=60",
+            f"[tts-align] reel={rcode} status=OK model={model_name} score={best['matchScore']:.4f} "
+            f"dur={trimmed_dur}s words={len(tx_final['words'])} fps=60",
             flush=True,
         )
         return 0

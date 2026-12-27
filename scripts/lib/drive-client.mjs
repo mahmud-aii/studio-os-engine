@@ -85,7 +85,7 @@ async function withRetry(fn, attempts = 3, baseDelayMs = 800) {
 
 function createRcloneClient(remote) {
   const driveRoot = getDriveRoot(remote);
-  const rateArgs = ['--tpslimit', '4', '--retries', '5'];
+  const rateArgs = ['--tpslimit', '8', '--retries', '5'];
   const quiet = process.env.STUDIO_QUIET_LOGS === '1';
   const transferStdio = quiet ? 'pipe' : 'inherit';
   const toRemote = (relPath) => {
@@ -165,20 +165,28 @@ function createRcloneClient(remote) {
     async uploadDir(localDir, relDirPath) {
       const clean = normalizeRel(relDirPath);
       execFileSync('rclone', ['mkdir', toRemote(clean), ...rateArgs], { stdio: 'pipe' });
-      execFileSync('rclone', ['copy', localDir, toRemote(clean), '--exclude', '.*', ...rateArgs], {
-        stdio: transferStdio,
-      });
+      execFileSync(
+        'rclone',
+        ['copy', localDir, toRemote(clean), '--transfers', '8', '--exclude', '.*', ...rateArgs],
+        {
+          stdio: transferStdio,
+        }
+      );
     },
 
     async downloadFile(relFilePath, localPath) {
       const clean = normalizeRel(relFilePath);
-      const parentRel = path.posix.dirname(clean);
-      const fileName = path.posix.basename(clean);
-      const list = await this.lsJson(parentRel === '.' ? '' : parentRel);
-      const found = list.find((item) => !item.isDir && item.name === fileName);
-      if (!found) return false;
       await mkdir(path.dirname(localPath), { recursive: true });
-      execFileSync('rclone', ['copyto', toRemote(clean), localPath, ...rateArgs], { stdio: 'pipe' });
+      const res = spawnSync('rclone', ['copyto', toRemote(clean), localPath, ...rateArgs], {
+        encoding: 'utf8',
+      });
+      if (res.status !== 0) {
+        const errText = res.stderr || '';
+        if (res.status === 3 || res.status === 4 || /not found|doesn't exist/i.test(errText)) {
+          return false;
+        }
+        throw new Error(`rclone copyto failed (${res.status})`);
+      }
       return true;
     },
 
@@ -196,6 +204,8 @@ function createRcloneClient(remote) {
           localDir,
           '--max-depth',
           '1',
+          '--transfers',
+          '8',
           '--exclude',
           '.*',
           '--exclude',

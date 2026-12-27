@@ -955,6 +955,8 @@ export async function quarantineSupersededDeliveries({
     return divisionKey === 'DEFAULT' ? 'DEFAULT' : 'DEFAULT';
   }
 
+  const targetCodeSet = new Set(targetCodes);
+
   // 1. Scan category directory (social-posts or motion-reels) for superseded folders/files
   const categoryRel = `${monthRelPath}/${spec.category}`;
   const categoryEntries = await drive.lsJson(categoryRel);
@@ -962,6 +964,16 @@ export async function quarantineSupersededDeliveries({
     if (isIgnoredDeliveryName(entry.name) || entry.name === spec.folderCode) continue;
 
     if (entry.isDir) {
+      const folderNameCodes = extractCanonicalCodesFromName(entry.name, {
+        category: spec.category,
+      });
+      if (
+        folderNameCodes.length > 0 &&
+        !folderNameCodes.some((nc) => targetCodeSet.has(nc.canonicalCode))
+      ) {
+        continue;
+      }
+
       const folderRel = `${categoryRel}/${entry.name}`;
       const childEntries = await drive.lsJson(folderRel);
       const childFiles = childEntries.filter((c) => !c.isDir && !isIgnoredDeliveryName(c.name));
@@ -985,7 +997,7 @@ export async function quarantineSupersededDeliveries({
       ) {
         await quarantineEntry(folderRel, spec.category, entry.name);
       } else if (childFiles.length === 0) {
-        const nameCodes = extractCanonicalCodesFromName(entry.name, { category: spec.category });
+        const nameCodes = folderNameCodes;
         const folderDivKey = normalizeDivisionKey({ brand: order.brand, hint: entry.name });
         if (
           nameCodes.length > 0 &&
@@ -1039,10 +1051,15 @@ export async function quarantineSupersededDeliveries({
   if (manifestEntries.length > 0) {
     const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'studio-os-quarantine-'));
     try {
+      if (typeof drive.downloadDir === 'function') {
+        await drive.downloadDir(manifestsRel, tmpDir);
+      }
       for (const mf of manifestEntries) {
         const localManifest = path.join(tmpDir, mf.name);
-        const downloaded = await drive.downloadFile(`${manifestsRel}/${mf.name}`, localManifest);
-        if (!downloaded) continue;
+        if (!(await fileExists(localManifest))) {
+          const downloaded = await drive.downloadFile(`${manifestsRel}/${mf.name}`, localManifest);
+          if (!downloaded) continue;
+        }
         let parsedManifest = null;
         try {
           parsedManifest = await readJson(localManifest);

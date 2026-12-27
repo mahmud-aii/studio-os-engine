@@ -51,7 +51,7 @@ Configure the following repository secrets in GitHub (`Settings -> Secrets and v
 
 - `RCLONE_CONF_B64`: Base64-encoded `rclone.conf` pointing to the storage remote containing `Studio-OS-Drive`.
 - `GEMINI_API_KEY`: Default fallback Google AI Studio API key for Gemini 3.8 TTS synthesis.
-- `GEMINI_API_KEY_<BRAND_UPPER>`: Optional per-brand free-tier AI Studio API keys (hyphens replaced with underscores, e.g., `GEMINI_API_KEY_DEMO`) to isolate daily TTS quotas across brands.
+- `GEMINI_API_KEYS_JSON` *(optional)*: JSON object mapping brand slugs (`{"brand-a":"AIza...","brand-b":"AIza..."}`) to dedicated free-tier AI Studio API keys to isolate daily TTS quotas across brands without hardcoding brand names in public workflow YAML (local CLI also supports `GEMINI_API_KEY_<BRAND_UPPER>`).
 - `HUB_API_URL` / `HUB_SYNC_TOKEN` *(optional)*: Live Cloud Hub sync endpoint and bearer token.
 
 ## License
