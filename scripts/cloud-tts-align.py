@@ -214,6 +214,13 @@ def normalize_arabic_phonetic_asr(text: str) -> str:
     return s
 
 
+def _strip_arabic_proclitics(word: str) -> str:
+    w = re.sub(r"^(?:وال|بال|كال|فال|لل|ال)", "", word)
+    if len(w) >= 5 and w[0] in "بفولك":
+        w = w[1:]
+    return w
+
+
 def score_arabic_pronunciation(
     expected_script: str,
     transcript_text: str,
@@ -237,6 +244,7 @@ def score_arabic_pronunciation(
     act_words = set(norm_act.split())
     phon_act = normalize_arabic_phonetic_asr(transcript_text)
     phon_words = set(phon_act.split())
+    phon_roots = {_strip_arabic_proclitics(w) for w in phon_words if len(w) >= 3}
     matched_count = 0
     missing_indices: list[int] = []
     for idx, tok in enumerate(required_tokens or []):
@@ -245,15 +253,23 @@ def score_arabic_pronunciation(
             continue
         bare = nt[2:] if nt.startswith("ال") and len(nt) > 4 else nt
         pt = normalize_arabic_phonetic_asr(tok)
-        pbare = normalize_arabic_phonetic_asr(bare)
-        if (
+        pbare = _strip_arabic_proclitics(normalize_arabic_phonetic_asr(bare))
+        exact_or_phon = (
             nt in norm_act
             or bare in norm_act
             or nt in act_words
             or bare in act_words
             or (len(pt) >= 3 and (pt in phon_act or pt in phon_words))
-            or (len(pbare) >= 3 and (pbare in phon_act or pbare in phon_words))
-        ):
+            or (len(pbare) >= 3 and (pbare in phon_act or pbare in phon_words or pbare in phon_roots))
+        )
+        fuzzy_phon = False
+        if not exact_or_phon and len(pbare) >= 4:
+            fuzzy_phon = any(
+                abs(len(cand) - len(pbare)) <= 2
+                and difflib.SequenceMatcher(None, pbare, cand, autojunk=False).ratio() >= 0.80
+                for cand in phon_roots
+            )
+        if exact_or_phon or fuzzy_phon:
             matched_count += 1
         else:
             missing_indices.append(idx)
