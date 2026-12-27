@@ -205,6 +205,15 @@ def normalize_arabic_for_qa(text: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+def normalize_arabic_phonetic_asr(text: str) -> str:
+    """Fold common faster-whisper Arabic orthographic homophones (emphatics & elided hamzat-al-wasl)."""
+    s = normalize_arabic_for_qa(text)
+    s = s.replace("ط", "ت").replace("ص", "س").replace("ض", "د").replace("ظ", "ز")
+    s = re.sub(r"\b([بفولك])ا", r"\1", s)
+    s = re.sub(r"\bا([ستدزكقبفجشخرلمنهويعغح])", r"\1", s)
+    return s
+
+
 def score_arabic_pronunciation(
     expected_script: str,
     transcript_text: str,
@@ -213,15 +222,21 @@ def score_arabic_pronunciation(
     norm_exp = normalize_arabic_for_qa(expected_script)
     norm_act = normalize_arabic_for_qa(transcript_text)
 
-    char_ratio = difflib.SequenceMatcher(None, norm_exp, norm_act).ratio() if norm_exp else 0.0
+    char_ratio = (
+        difflib.SequenceMatcher(None, norm_exp, norm_act, autojunk=False).ratio()
+        if norm_exp
+        else 0.0
+    )
     word_ratio = (
-        difflib.SequenceMatcher(None, norm_exp.split(), norm_act.split()).ratio()
+        difflib.SequenceMatcher(None, norm_exp.split(), norm_act.split(), autojunk=False).ratio()
         if norm_exp
         else 0.0
     )
     match_score = round(max(char_ratio, (char_ratio * 0.65) + (word_ratio * 0.35)), 4)
 
     act_words = set(norm_act.split())
+    phon_act = normalize_arabic_phonetic_asr(transcript_text)
+    phon_words = set(phon_act.split())
     matched_count = 0
     missing_indices: list[int] = []
     for idx, tok in enumerate(required_tokens or []):
@@ -229,7 +244,16 @@ def score_arabic_pronunciation(
         if not nt:
             continue
         bare = nt[2:] if nt.startswith("ال") and len(nt) > 4 else nt
-        if nt in norm_act or bare in norm_act or nt in act_words or bare in act_words:
+        pt = normalize_arabic_phonetic_asr(tok)
+        pbare = normalize_arabic_phonetic_asr(bare)
+        if (
+            nt in norm_act
+            or bare in norm_act
+            or nt in act_words
+            or bare in act_words
+            or (len(pt) >= 3 and (pt in phon_act or pt in phon_words))
+            or (len(pbare) >= 3 and (pbare in phon_act or pbare in phon_words))
+        ):
             matched_count += 1
         else:
             missing_indices.append(idx)
