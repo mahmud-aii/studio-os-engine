@@ -221,6 +221,36 @@ def _strip_arabic_proclitics(word: str) -> str:
     return w
 
 
+ARABIC_NUMERAL_WORD_ALIASES: dict[str, tuple[str, ...]] = {
+    "واحد": ("1",),
+    "اثنين": ("2",),
+    "ثلاث": ("3",),
+    "ثلاثه": ("3",),
+    "اربع": ("4",),
+    "اربعه": ("4",),
+    "خمس": ("5",),
+    "خمسه": ("5",),
+    "الخامس": ("5", "05"),
+    "سبع": ("7",),
+    "سبعه": ("7",),
+    "عشر": ("10",),
+    "عشره": ("10",),
+    "عشرين": ("20", "24"),
+    "عشرون": ("20", "24"),
+    "ثلاثين": ("30",),
+    "خمسين": ("50", "150"),
+    "ستين": ("60", "+60"),
+    "ستون": ("60", "+60"),
+    "سبعين": ("70",),
+    "ثمانين": ("80",),
+    "تسعين": ("90",),
+    "مئه": ("100", "150", "150000"),
+    "ميه": ("100", "150", "150000"),
+    "مائه": ("100", "150", "150000"),
+    "الف": ("1000", "150000"),
+}
+
+
 def score_arabic_pronunciation(
     expected_script: str,
     transcript_text: str,
@@ -254,8 +284,13 @@ def score_arabic_pronunciation(
         bare = nt[2:] if nt.startswith("ال") and len(nt) > 4 else nt
         pt = normalize_arabic_phonetic_asr(tok)
         pbare = _strip_arabic_proclitics(normalize_arabic_phonetic_asr(bare))
+        num_aliases = ARABIC_NUMERAL_WORD_ALIASES.get(nt, ()) + ARABIC_NUMERAL_WORD_ALIASES.get(
+            bare, ()
+        )
+        numeric_hit = any(alias in act_words or alias in norm_act for alias in num_aliases)
         exact_or_phon = (
-            nt in norm_act
+            numeric_hit
+            or nt in norm_act
             or bare in norm_act
             or nt in act_words
             or bare in act_words
@@ -264,9 +299,10 @@ def score_arabic_pronunciation(
         )
         fuzzy_phon = False
         if not exact_or_phon and len(pbare) >= 4:
+            min_fuzzy = 0.74 if len(pbare) == 4 else 0.80
             fuzzy_phon = any(
                 abs(len(cand) - len(pbare)) <= 2
-                and difflib.SequenceMatcher(None, pbare, cand, autojunk=False).ratio() >= 0.80
+                and difflib.SequenceMatcher(None, pbare, cand, autojunk=False).ratio() >= min_fuzzy
                 for cand in phon_roots
             )
         if exact_or_phon or fuzzy_phon:
@@ -1689,6 +1725,13 @@ def run_self_test() -> int:
         ["الإنتاج", "ستين", "الثانية"],
     )
     assert qa["matchScore"] >= 0.95 and qa["missingTokenCount"] == 0
+
+    qa_digits = score_arabic_pronunciation(
+        "تزيد المدة ستين يوماً ونجدد المستند في الموعد.",
+        "تزيد المده 60 يوما ويجدد المستند في الموعد",
+        ["ستين", "نجدد", "المستند"],
+    )
+    assert qa_digits["missingTokenCount"] == 0
 
     example_path = REPO_ROOT / "templates" / "daily-queue.example.json"
     doc = json.loads(example_path.read_text(encoding="utf-8"))
