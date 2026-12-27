@@ -1,0 +1,160 @@
+name: Rebuild & Sync Cloud Publishing Hub
+
+on:
+  workflow_dispatch:
+    inputs:
+      brand:
+        description: "Optional brand slug from 00-BRANDS/ (leave empty to rebuild & sync all active brand months)"
+        required: false
+        default: ""
+        type: string
+      month:
+        description: "Optional delivery month YYYY-MM (e.g. 2026-12)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  STUDIO_QUIET_LOGS: "1"
+
+concurrency:
+  group: sync-cloud-hub
+  cancel-in-progress: false
+
+jobs:
+  rebuild-and-sync-hub:
+    name: Rebuild & Sync Publishing Hub
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout engine
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies & configure rclone
+        env:
+          RCLONE_CONF_B64: ${{ secrets.RCLONE_CONF_B64 }}
+          RCLONE_CONF_LEGACY: ${{ secrets.RCLONE_CONF }}
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone >/dev/null
+
+          RAW_CONF="${RCLONE_CONF_B64:-${RCLONE_CONF_LEGACY:-}}"
+          if [ -z "$RAW_CONF" ]; then
+            echo "::error::Missing RCLONE_CONF_B64 repository secret"
+            exit 1
+          fi
+          mkdir -p "$HOME/.config/rclone"
+          if [[ "$RAW_CONF" == *"["* ]]; then
+            printf '%s\n' "$RAW_CONF" > "$HOME/.config/rclone/rclone.conf"
+          else
+            printf '%s' "$RAW_CONF" | tr -d '[:space:]' | base64 -d > "$HOME/.config/rclone/rclone.conf"
+          fi
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+          FIRST_REMOTE=$(rclone listremotes | head -n 1 | tr -d '[:space:]')
+          if [ -z "$FIRST_REMOTE" ]; then
+            echo "::error::No rclone remote configured in RCLONE_CONF_B64"
+            exit 1
+          fi
+          if rclone listremotes | tr -d '\r' | grep -qx "gdrive:"; then
+            REMOTE_NAME="gdrive"
+          else
+            REMOTE_NAME="${FIRST_REMOTE%:}"
+          fi
+          echo "RCLONE_REMOTE=${REMOTE_NAME}" >> "$GITHUB_ENV"
+
+      - name: Hydrate brand pack, rebuild publishing-hub.html & sync Cloud Hub
+        env:
+          HUB_API_URL: ${{ secrets.HUB_API_URL }}
+          HUB_SYNC_TOKEN: ${{ secrets.HUB_SYNC_TOKEN }}
+          INPUT_BRAND: ${{ inputs.brand }}
+          INPUT_MONTH: ${{ inputs.month }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HUB_API_URL:-}" ] || [ -z "${HUB_SYNC_TOKEN:-}" ]; then
+            echo "::error::Missing HUB_API_URL or HUB_SYNC_TOKEN repository secrets"
+            exit 1
+          fi
+
+          # Mask input brand slug if provided so public logs stay 100% generic
+          if [ -n "${INPUT_BRAND:-}" ]; then
+            echo "::add-mask::${INPUT_BRAND}"
+          fi
+
+          # Verify Cloud Hub API connectivity without printing endpoint URL
+          node -e '
+            import("./scripts/lib/cloud-hub-client.mjs").then(async (c) => {
+              const cfg = c.getCloudHubConfig();
+              const res = await c.pingCloudHub(cfg);
+              console.log(`[hub-sync] ping=OK apiVersion=${res?.apiVersion ?? "v1"}`);
+            });
+          '
+
+          TARGETS_JSON=$(node -e '
+            import { createDriveClient } from "./scripts/lib/drive-client.mjs";
+            import { isIgnoredDeliveryName } from "./scripts/lib/delivery-naming.mjs";
+            const drive = createDriveClient({ preferRclone: true });
+            const inBrand = (process.env.INPUT_BRAND || "").trim();
+            const inMonth = (process.env.INPUT_MONTH || "").trim();
+            const pairs = [];
+            if (inBrand && inMonth) {
+              pairs.push({ brand: inBrand, month: inMonth });
+            } else {
+              const brands = (await drive.lsJson("02-DELIVERIES")).filter(
+                (e) => e.isDir && !isIgnoredDeliveryName(e.name) && (!inBrand || e.name === inBrand)
+              );
+              for (const b of brands) {
+                const months = (await drive.lsJson(`02-DELIVERIES/${b.name}`)).filter(
+                  (m) => m.isDir && /^\d{4}-(0[1-9]|1[0-2])$/.test(m.name) && (!inMonth || m.name === inMonth)
+                );
+                for (const m of months) {
+                  pairs.push({ brand: b.name, month: m.name });
+                }
+              }
+            }
+            process.stdout.write(JSON.stringify(pairs));
+          ')
+
+          COUNT=$(printf '%s' "$TARGETS_JSON" | jq 'length')
+          for (( i=0; i<COUNT; i++ )); do
+            BRAND=$(printf '%s' "$TARGETS_JSON" | jq -r ".[$i].brand")
+            MONTH=$(printf '%s' "$TARGETS_JSON" | jq -r ".[$i].month")
+            echo "::add-mask::${BRAND}"
+            pnpm --silent brand:pull -- --brand="$BRAND" >/dev/null
+            pnpm --silent hub:build -- --compile-only --brand="$BRAND" --month="$MONTH" >/dev/null
+
+            STATS=$(TARGET_BRAND="$BRAND" TARGET_MONTH="$MONTH" node -e '
+              import("./scripts/lib/cloud-hub-client.mjs").then(async (c) => {
+                const cfg = c.getCloudHubConfig();
+                const insp = await c.inspectMonthOnCloudHub(cfg, {
+                  brand: process.env.TARGET_BRAND,
+                  deliveryMonth: process.env.TARGET_MONTH,
+                });
+                process.stdout.write(JSON.stringify({
+                  supported: Boolean(insp?.supported),
+                  totalItems: insp?.totalItems ?? null,
+                  reelCount: insp?.reelCount ?? null,
+                  postCount: insp?.postCount ?? null,
+                }));
+              });
+            ')
+            TOTAL_ITEMS=$(printf '%s' "$STATS" | jq -r '.totalItems // "ok"')
+            REEL_COUNT=$(printf '%s' "$STATS" | jq -r '.reelCount // "-"')
+            POST_COUNT=$(printf '%s' "$STATS" | jq -r '.postCount // "-"')
+            echo "[hub-sync #$((i + 1))] month=${MONTH} status=OK totalItems=${TOTAL_ITEMS} reels=${REEL_COUNT} posts=${POST_COUNT}"
+            echo "- **Hub Target #$((i + 1)) (\`${MONTH}\`)**: Synced \`${TOTAL_ITEMS}\` items (\`${REEL_COUNT}\` reels + \`${POST_COUNT}\` posts)." >> "$GITHUB_STEP_SUMMARY"
+          done
