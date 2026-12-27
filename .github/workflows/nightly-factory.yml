@@ -446,7 +446,7 @@ jobs:
           echo "- **Visual Batches Delivered**: \`${OK_COUNT}/${COUNT}\`" >> "$GITHUB_STEP_SUMMARY"
 
   render-motion-matrix:
-    name: Motion Job #${{ matrix.reel.jobIdx }} (${{ matrix.reel.code }})
+    name: "Motion Job #${{ matrix.reel.jobIdx }} (${{ matrix.reel.code }})"
     needs: discover-queue
     if: needs.discover-queue.outputs.has_motions == 'true'
     runs-on: ubuntu-24.04
@@ -520,7 +520,8 @@ jobs:
           RUN_KEY: ${{ needs.discover-queue.outputs.run_key }}
           JOB_IDX: ${{ matrix.reel.jobIdx }}
           REEL_CODE: ${{ matrix.reel.code }}
-          GEMINI_SECRETS_JSON: ${{ toJSON(secrets) }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEYS_JSON: ${{ secrets.GEMINI_API_KEYS_JSON }}
         run: |
           set -euo pipefail
           DRIVE_ROOT="${RCLONE_REMOTE}:Studio-OS-Drive"
@@ -535,8 +536,8 @@ jobs:
           MARKER=$(printf '%s' "$JOB_JSON" | jq -r '.marker')
           ISO_MARKER=$(printf '%s' "$JOB_JSON" | jq -r '.isolatedMarker')
 
-          # Hydrate brand pack without exposing GEMINI_SECRETS_JSON to Node child process
-          env -u GEMINI_SECRETS_JSON pnpm brand:pull -- --brand="$BRAND" >/dev/null
+          # Hydrate brand pack without exposing Gemini secrets to Node child process
+          env -u GEMINI_API_KEY -u GEMINI_API_KEYS_JSON pnpm brand:pull -- --brand="$BRAND" >/dev/null
 
           find orders/active/motion -mindepth 1 ! -name '.gitkeep' -exec rm -rf {} +
           mkdir -p .cache/media/audio .cache/media/images .cache/media/videos
@@ -559,7 +560,7 @@ jobs:
               --tpslimit 4 --retries 5
 
             # Validate queue schema & brand compliance before TTS synthesis
-            env -u GEMINI_SECRETS_JSON pnpm queue:validate "/tmp/pending-q.json" \
+            env -u GEMINI_API_KEY -u GEMINI_API_KEYS_JSON pnpm queue:validate "/tmp/pending-q.json" \
               --queue-index="$QIDX" >/dev/null
 
             # Check if pre-supplied WAV already exists in 01-INBOX/audio/

@@ -60,31 +60,42 @@ def brand_env_suffix(brand: str) -> str:
 
 
 def resolve_brand_gemini_api_key(brand: str, environ: dict[str, str] | None = None) -> tuple[str, str]:
-    """Resolve `GEMINI_API_KEY_<BRAND_UPPER>` with fallback to `GEMINI_API_KEY`.
+    """Resolve per-brand Gemini API key with fallback to `GEMINI_API_KEY`.
 
-    Also inspects `GEMINI_SECRETS_JSON` (GitHub Actions `toJSON(secrets)`) when present so
-    public workflow YAML never has to hardcode private brand names.
+    Checks in order:
+    1. Direct env var `GEMINI_API_KEY_<BRAND_UPPER>`
+    2. Explicit JSON map secret `GEMINI_API_KEYS_JSON` (by `<brand>`, `<BRAND_UPPER>`, or `GEMINI_API_KEY_<BRAND_UPPER>`)
+    3. Default fallback `GEMINI_API_KEY`
     Returns `(api_key, source_tag)` where `source_tag` is `'brand'` or `'fallback'`.
     """
     env = environ if environ is not None else os.environ
-    secrets_map: dict[str, Any] = {}
-    raw_json = (env.get("GEMINI_SECRETS_JSON") or "").strip()
+    keys_map: dict[str, Any] = {}
+    raw_json = (env.get("GEMINI_API_KEYS_JSON") or "").strip()
     if raw_json:
         try:
             parsed = json.loads(raw_json)
             if isinstance(parsed, dict):
-                secrets_map = parsed
+                keys_map = parsed
         except Exception:
-            secrets_map = {}
+            keys_map = {}
 
     suffix = brand_env_suffix(brand)
+    clean_brand = str(brand or "").strip()
     if suffix:
         brand_var = f"GEMINI_API_KEY_{suffix}"
-        brand_key = str(env.get(brand_var) or secrets_map.get(brand_var) or "").strip()
+        brand_key = str(
+            env.get(brand_var)
+            or keys_map.get(clean_brand)
+            or keys_map.get(suffix)
+            or keys_map.get(brand_var)
+            or ""
+        ).strip()
         if brand_key:
             return brand_key, "brand"
 
-    fallback_key = str(env.get("GEMINI_API_KEY") or secrets_map.get("GEMINI_API_KEY") or "").strip()
+    fallback_key = str(
+        env.get("GEMINI_API_KEY") or keys_map.get("default") or keys_map.get("GEMINI_API_KEY") or ""
+    ).strip()
     if fallback_key:
         return fallback_key, "fallback"
 
