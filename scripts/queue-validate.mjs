@@ -159,12 +159,15 @@ export function dryCompileMotionOrders(queue, catalogIndex, tokens) {
         const dur =
           idx === reel.signatureChapters.length - 1
             ? Math.max(1.5, Number((simulatedDuration - cursorSec).toFixed(2)))
-            : Math.max(1.5, Number((((ch.weight || 1) / totalWeight) * simulatedDuration).toFixed(2)));
+            : Math.max(
+                1.5,
+                Number((((ch.weight || 1) / totalWeight) * simulatedDuration).toFixed(2))
+              );
         const startSec = Number(cursorSec.toFixed(2));
         const endSec = Number((cursorSec + dur).toFixed(2));
         cursorSec = endSec;
 
-        let resolvedPlate = undefined;
+        let resolvedPlate = resolvedPlates[idx % Math.max(1, resolvedPlates.length)];
         if (ch.archivePlate) {
           const rp = resolvePlateToMediaPath(ch.archivePlate, catalogIndex);
           if (!rp) {
@@ -193,19 +196,69 @@ export function dryCompileMotionOrders(queue, catalogIndex, tokens) {
         if (ch.monocleStrip) out.monocleStrip = ch.monocleStrip;
         if (resolvedPlate) out.plate = resolvedPlate;
         if (ch.objectPosition) out.objectPosition = ch.objectPosition;
+        if (typeof ch.panYOffset === 'number') out.panYOffset = ch.panYOffset;
+        if (typeof ch.upperMeltStopPct === 'number') out.upperMeltStopPct = ch.upperMeltStopPct;
+        if (typeof ch.lowerSolidStopPct === 'number') out.lowerSolidStopPct = ch.lowerSolidStopPct;
+        if (typeof ch.lowerFadeStopPct === 'number') out.lowerFadeStopPct = ch.lowerFadeStopPct;
+        if (typeof ch.warmDuskGlow === 'boolean') out.warmDuskGlow = ch.warmDuskGlow;
+        if (ch.miniDiagram) {
+          const ratio = ch.miniDiagram.revealAtRatio ?? 0.37;
+          out.miniDiagram = {
+            kind: ch.miniDiagram.kind,
+            originLabel: ch.miniDiagram.originLabel,
+            midLabel: ch.miniDiagram.midLabel,
+            terminalLabel: ch.miniDiagram.terminalLabel,
+            revealAtRatio: ratio,
+            revealAtSec: Number((startSec + dur * ratio).toFixed(2)),
+            ...(ch.miniDiagram.datumTag ? { datumTag: ch.miniDiagram.datumTag } : {}),
+            ...(ch.miniDiagram.caption ? { caption: ch.miniDiagram.caption } : {}),
+          };
+        }
         if (ch.diagram) out.diagram = ch.diagram;
-        if (ch.protocolItems) out.protocolItems = ch.protocolItems;
+        if (Array.isArray(ch.protocolItems)) {
+          out.protocolItems = ch.protocolItems.map((row) => ({
+            text: row.text,
+            verdict: row.verdict,
+            ...(row.detail ? { detail: row.detail } : {}),
+            ...(row.tag ? { tag: row.tag } : {}),
+          }));
+        }
+        if (ch.legalEmblem) out.legalEmblem = ch.legalEmblem;
+        if (ch.ctaPrompt) out.ctaPrompt = ch.ctaPrompt;
         if (ch.authorityLine) out.authorityLine = ch.authorityLine;
         if (ch.handleOrUrl) out.handleOrUrl = ch.handleOrUrl;
         if (ch.phoneOrSecondary) out.phoneOrSecondary = ch.phoneOrSecondary;
         return out;
       });
 
-      const qaCheckpoints = chapters.map((ch) => ({
-        id: `${reel.code.toLowerCase()}-${ch.id}`,
-        atSecond: Number(((ch.startSec + ch.endSec) / 2).toFixed(2)),
-        label: `Ch ${ch.chapterNumber} (${ch.surface})`,
-      }));
+      const qaCheckpoints = chapters
+        .flatMap((ch) => {
+          const span = Math.max(1.2, ch.endSec - ch.startSec);
+          return [
+            {
+              id: `${reel.code.toLowerCase()}-${ch.id}-b1`,
+              atSecond: Number((ch.startSec + Math.max(0.35, span * 0.15)).toFixed(2)),
+              label: `Ch ${ch.chapterNumber} Entry (${ch.surface})`,
+            },
+            {
+              id: `${reel.code.toLowerCase()}-${ch.id}-b2`,
+              atSecond: Number((ch.startSec + span * 0.5).toFixed(2)),
+              label: `Ch ${ch.chapterNumber} Mid (${ch.surface})`,
+            },
+            {
+              id: `${reel.code.toLowerCase()}-${ch.id}-b3`,
+              atSecond: Number(
+                Math.max(ch.startSec + 0.7, ch.endSec - Math.max(0.45, span * 0.14)).toFixed(2)
+              ),
+              label: `Ch ${ch.chapterNumber} Climax (${ch.surface})`,
+            },
+          ];
+        })
+        .slice(0, 24);
+
+      const subBeatTimestampsSec = Array.from({ length: 24 }, (_, k) =>
+        Number(((k / 24) * simulatedDuration).toFixed(3))
+      );
 
       scenes = [
         {
@@ -215,6 +268,7 @@ export function dryCompileMotionOrders(queue, catalogIndex, tokens) {
           reelCode: reel.code,
           totalChaptersLabel: `/ ${String(chapters.length).padStart(2, '0')}`,
           qaCheckpoints,
+          subBeatTimestampsSec,
           chapters,
           foley: {
             enabled: true,
@@ -254,6 +308,21 @@ export function dryCompileMotionOrders(queue, catalogIndex, tokens) {
               : {}),
             plate: coverPlate,
             objectPosition: coverSrc?.objectPosition || firstHook.objectPosition || 'center 58%',
+            ...(typeof (coverSrc?.panYOffset ?? firstHook.panYOffset) === 'number'
+              ? { panYOffset: coverSrc?.panYOffset ?? firstHook.panYOffset }
+              : {}),
+            ...(typeof (coverSrc?.upperMeltStopPct ?? firstHook.upperMeltStopPct) === 'number'
+              ? { upperMeltStopPct: coverSrc?.upperMeltStopPct ?? firstHook.upperMeltStopPct }
+              : {}),
+            ...(typeof (coverSrc?.lowerSolidStopPct ?? firstHook.lowerSolidStopPct) === 'number'
+              ? { lowerSolidStopPct: coverSrc?.lowerSolidStopPct ?? firstHook.lowerSolidStopPct }
+              : {}),
+            ...(typeof (coverSrc?.lowerFadeStopPct ?? firstHook.lowerFadeStopPct) === 'number'
+              ? { lowerFadeStopPct: coverSrc?.lowerFadeStopPct ?? firstHook.lowerFadeStopPct }
+              : {}),
+            ...(typeof (coverSrc?.warmDuskGlow ?? firstHook.warmDuskGlow) === 'boolean'
+              ? { warmDuskGlow: coverSrc?.warmDuskGlow ?? firstHook.warmDuskGlow }
+              : {}),
             ...(coverSrc?.authorityLine ? { authorityLine: coverSrc.authorityLine } : {}),
             ...(coverSrc?.handleOrUrl ? { handleOrUrl: coverSrc.handleOrUrl } : {}),
             ...(coverSrc?.phoneOrSecondary ? { phoneOrSecondary: coverSrc.phoneOrSecondary } : {}),

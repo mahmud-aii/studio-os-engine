@@ -168,8 +168,19 @@ export {
 } from './DualCardBeforeAfterStage.js';
 
 export {
+  CalibrationArc24,
+  CenteredEditorialHeader,
+  ClimaxClosingChapter,
+  CurtainShutterWipe,
+  HighlightedCaptionOverlay,
+  IconCaliperAttorneySeal,
+  IconSovereignLegalShield,
+  SHUTTER_EASING,
+  SHUTTER_WIPE_FRAMES,
+  SeamlessEditorialPlate,
   SignatureCoverPoster,
   SignatureHybridReelStage,
   foleyDbGain,
+  resolveContinuous24Tick,
   type SignatureSurfaceMode,
 } from './SignatureHybridReelStage.js';

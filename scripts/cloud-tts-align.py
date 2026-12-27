@@ -1025,6 +1025,67 @@ def resolve_signature_chapter_boundaries(
     return windows
 
 
+def snap_anchor_token_in_window(
+    anchor_token: str,
+    words: list[dict[str, Any]],
+    win_start: float,
+    win_end: float,
+    nominal_sec: float,
+    min_after_sec: float | None = None,
+) -> float:
+    floor_sec = max(win_start + 0.12, min_after_sec if min_after_sec is not None else win_start + 0.12)
+    ceil_sec = max(floor_sec + 0.08, win_end - 0.25)
+    norm_anchor = normalize_arabic_phonetic_asr(str(anchor_token or "").strip())
+    if norm_anchor and words:
+        best_dist = 999.0
+        snapped: float | None = None
+        for w in words:
+            ws = float(w["start"])
+            if ws < win_start - 0.18 or ws > win_end + 0.18:
+                continue
+            nw = normalize_arabic_phonetic_asr(w["word"])
+            if nw and (norm_anchor in nw or nw in norm_anchor):
+                dist = abs(ws - nominal_sec)
+                if dist < best_dist:
+                    best_dist = dist
+                    snapped = max(0.0, ws - 0.04)
+        if snapped is not None:
+            return round(min(ceil_sec, max(floor_sec, snapped)), 3)
+    return round(min(ceil_sec, max(floor_sec, nominal_sec)), 3)
+
+
+def build_24_subbeat_timestamps(
+    windows: list[tuple[float, float]],
+    words: list[dict[str, Any]],
+    total_dur: float,
+) -> list[float]:
+    """Distribute 24 continuous sub-beats across the chapters, snapping to real spoken word onsets."""
+    if not windows:
+        return [round((i / 24.0) * total_dur, 3) for i in range(24)]
+    n_ch = len(windows)
+    # Canonical 4-chapter sub-beat allocation: Ch01=5 (01..05), Ch02=8 (06..13), Ch03=6 (14..19), Ch04=5 (20..24)
+    if n_ch == 4:
+        counts = [5, 8, 6, 5]
+    else:
+        base = max(1, 24 // n_ch)
+        counts = [base for _ in range(n_ch)]
+        counts[-1] = max(1, 24 - sum(counts[:-1]))
+
+    beats: list[float] = []
+    for (s_sec, e_sec), cnt in zip(windows, counts):
+        span = max(0.4, e_sec - s_sec)
+        for k in range(cnt):
+            nom = s_sec + (k / max(1, cnt)) * span
+            if k > 0 and words:
+                nearest = min(words, key=lambda w: abs(float(w["start"]) - nom))
+                ws = float(nearest["start"])
+                if s_sec <= ws < e_sec and abs(ws - nom) <= 0.48:
+                    nom = ws
+            prev = beats[-1] + 0.08 if beats else 0.0
+            beats.append(round(min(total_dur - 0.04, max(prev, nom)), 3))
+    return beats[:24]
+
+
 def compile_motion_order_from_reel(
     queue: dict[str, Any],
     reel: dict[str, Any],
@@ -1058,6 +1119,7 @@ def compile_motion_order_from_reel(
         chapters_out: list[dict[str, Any]] = []
         for idx, ch in enumerate(sig_chapters_raw):
             s_sec, e_sec = windows[idx]
+            span_sec = max(1.5, e_sec - s_sec)
             ch_obj: dict[str, Any] = {
                 "id": ch["id"],
                 "chapterNumber": ch["chapterNumber"],
@@ -1070,6 +1132,9 @@ def compile_motion_order_from_reel(
             }
             if ch.get("archivePlate"):
                 ch_obj["plate"] = resolve_plate_media_path(ch["archivePlate"], catalog_index)
+            elif resolved_plates:
+                ch_obj["plate"] = resolved_plates[idx % len(resolved_plates)]
+
             for opt in (
                 "tickIndex",
                 "transition",
@@ -1078,24 +1143,117 @@ def compile_motion_order_from_reel(
                 "subheadline",
                 "monocleStrip",
                 "objectPosition",
+                "panYOffset",
+                "upperMeltStopPct",
+                "lowerSolidStopPct",
+                "lowerFadeStopPct",
+                "warmDuskGlow",
                 "diagram",
-                "protocolItems",
+                "legalEmblem",
+                "ctaPrompt",
                 "authorityLine",
                 "handleOrUrl",
                 "phoneOrSecondary",
             ):
                 if ch.get(opt) is not None:
                     ch_obj[opt] = ch[opt]
+
+            # Compile Chapter 01 progressive mid-screen mini-diagram timing
+            if isinstance(ch.get("miniDiagram"), dict):
+                raw_mini = ch["miniDiagram"]
+                ratio = float(raw_mini.get("revealAtRatio") or 0.37)
+                nom_mini = s_sec + span_sec * ratio
+                mini_out: dict[str, Any] = {
+                    "kind": raw_mini["kind"],
+                    "originLabel": raw_mini["originLabel"],
+                    "midLabel": raw_mini["midLabel"],
+                    "terminalLabel": raw_mini["terminalLabel"],
+                    "revealAtRatio": ratio,
+                    "revealAtSec": snap_anchor_token_in_window(
+                        str(raw_mini.get("anchorToken") or ""),
+                        words,
+                        s_sec,
+                        e_sec,
+                        nom_mini,
+                        s_sec + 1.1,
+                    ),
+                }
+                for m_opt in ("datumTag", "caption"):
+                    if raw_mini.get(m_opt):
+                        mini_out[m_opt] = raw_mini[m_opt]
+                ch_obj["miniDiagram"] = mini_out
+
+            # Compile protocol rows (stripping blueprint-only anchorToken) + voice-snapped beatTimesSec
+            row_anchors: list[str] = []
+            if isinstance(ch.get("protocolItems"), list):
+                clean_rows: list[dict[str, Any]] = []
+                for r_item in ch["protocolItems"]:
+                    r_clean: dict[str, Any] = {
+                        "text": r_item["text"],
+                        "verdict": r_item["verdict"],
+                    }
+                    if r_item.get("detail"):
+                        r_clean["detail"] = r_item["detail"]
+                    if r_item.get("tag"):
+                        r_clean["tag"] = r_item["tag"]
+                    row_anchors.append(str(r_item.get("anchorToken") or ""))
+                    clean_rows.append(r_clean)
+                ch_obj["protocolItems"] = clean_rows
+
+            raw_beat_anchors = list(ch.get("beatAnchors") or [])
+            if not raw_beat_anchors and any(a.strip() for a in row_anchors):
+                raw_beat_anchors = row_anchors
+
+            default_ratios_by_kind: dict[str, list[float]] = {
+                "swiss-diagram": [0.03, 0.25, 0.53, 0.75],
+                "protocol-plate": [0.05, 0.34, 0.64],
+                "closing-folio": [0.02, 0.31, 0.57],
+            }
+            if raw_beat_anchors or ch["kind"] in default_ratios_by_kind:
+                ratios = default_ratios_by_kind.get(
+                    ch["kind"],
+                    [round((i + 1) / (len(raw_beat_anchors) + 1), 3) for i in range(len(raw_beat_anchors))],
+                )
+                target_len = max(len(ratios), len(raw_beat_anchors))
+                beat_times: list[float] = []
+                for b_idx in range(target_len):
+                    r_val = (
+                        ratios[b_idx]
+                        if b_idx < len(ratios)
+                        else min(0.9, 0.1 + (b_idx / max(1, target_len)) * 0.78)
+                    )
+                    nom_b = s_sec + span_sec * r_val
+                    anc_tok = raw_beat_anchors[b_idx] if b_idx < len(raw_beat_anchors) else ""
+                    prev_b = beat_times[-1] + 0.45 if beat_times else s_sec + 0.12
+                    snapped_b = snap_anchor_token_in_window(
+                        anc_tok, words, s_sec, e_sec, nom_b, prev_b
+                    )
+                    beat_times.append(snapped_b)
+                ch_obj["beatTimesSec"] = beat_times
+
             chapters_out.append(ch_obj)
 
-        qa_checkpoints = [
-            {
-                "id": f"{reel['code'].lower()}-{ch['id']}",
-                "atSecond": round((ch["startSec"] + ch["endSec"]) * 0.5, 2),
-                "label": f"Ch {ch['chapterNumber']} ({ch['surface']})",
-            }
-            for ch in chapters_out
-        ]
+        sub_beat_timestamps = build_24_subbeat_timestamps(windows, words, total_dur)
+
+        # Emit 12 progressive sub-beat QA checkpoints (3 sub-beats per chapter: early, mid-build, climax)
+        qa_checkpoints: list[dict[str, Any]] = []
+        for ch in chapters_out:
+            cs = float(ch["startSec"])
+            ce = float(ch["endSec"])
+            cspan = max(1.2, ce - cs)
+            sub_points = [
+                ("b1", round(cs + max(0.35, cspan * 0.15), 2), "Entry"),
+                ("b2", round(cs + cspan * 0.50, 2), "Mid"),
+                ("b3", round(max(cs + 0.7, ce - max(0.45, cspan * 0.14)), 2), "Climax"),
+            ]
+            for suffix, at_s, phase in sub_points:
+                qa_checkpoints.append(
+                    {
+                        "id": f"{reel['code'].lower()}-{ch['id']}-{suffix}",
+                        "atSecond": at_s,
+                        "label": f"Ch {ch['chapterNumber']} {phase} ({ch['surface']})",
+                    }
+                )
 
         scenes = [
             {
@@ -1104,7 +1262,8 @@ def compile_motion_order_from_reel(
                 "durationInSeconds": total_dur,
                 "reelCode": reel["code"],
                 "totalChaptersLabel": f"/ {len(chapters_out):02d}",
-                "qaCheckpoints": qa_checkpoints,
+                "qaCheckpoints": qa_checkpoints[:24],
+                "subBeatTimestampsSec": sub_beat_timestamps,
                 "chapters": chapters_out,
                 "wordPhrases": word_phrases,
                 "foley": {"enabled": True, "foleyDb": -19},
@@ -1134,6 +1293,11 @@ def compile_motion_order_from_reel(
                 "eyebrow",
                 "highlightText",
                 "monocleStrip",
+                "panYOffset",
+                "upperMeltStopPct",
+                "lowerSolidStopPct",
+                "lowerFadeStopPct",
+                "warmDuskGlow",
                 "authorityLine",
                 "handleOrUrl",
                 "phoneOrSecondary",

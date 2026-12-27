@@ -20,14 +20,17 @@ import type {
   SignatureCaptionPhrase,
   SignatureChapterSpec,
   SignatureCoverSceneData,
+  SignatureCurtainTransition,
+  SignatureHookMiniDiagramConfig,
   SignatureHybridReelSceneData,
+  SignatureLegalEmblem,
   StatutoryCountdownDiagramConfig,
 } from '../types.js';
 
 export type SignatureSurfaceMode = 'dark' | 'paper';
 
-const SHUTTER_WIPE_FRAMES = 10;
-const SHUTTER_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+export const SHUTTER_WIPE_FRAMES = 11;
+export const SHUTTER_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 const INSTITUTIONAL_SPRING = {
   stiffness: 205,
   damping: 26,
@@ -49,54 +52,60 @@ function resolveSurfaceTokens(brand: ResolvedMotionBrand, surface: SignatureSurf
   const isPaper = surface === 'paper';
   const brassDark = '#C5A059';
   const brassBright = '#E5C168';
+  const brassHighlight = '#F5D78E';
   const brassAntique = '#8C6D2F';
-  const divLightAccent = brand.palette.lightAccent || '#0369A1';
-  const divDarkAccent = brand.palette.accent || '#0277B5';
+  const consultancyBlue = brand.palette.accent || '#0277B5';
+  const consultancyDeepBlue = brand.palette.lightAccent || '#0369A1';
 
   if (isPaper) {
     return {
       isPaper: true,
       bgStyle: {
-        background: 'linear-gradient(135deg, #F6F3EB 0%, #F3EFE6 56%, #EAE3D5 100%)',
+        background: 'linear-gradient(135deg, #F6F3EB 0%, #F3EFE6 56%, #E8E1D3 100%)',
       } as React.CSSProperties,
       solidBg: '#F3EFE6',
       ink: '#0F2442',
       muted: '#475569',
-      accent: divLightAccent,
+      accent: consultancyBlue,
+      deepAccent: consultancyDeepBlue,
       brass: brassAntique,
       frameStroke: '#D5CDBD',
       ruleStroke: '#CFC6B4',
-      hairline: 'rgba(15, 36, 66, 0.16)',
-      spineTab: divLightAccent,
+      hairline: 'rgba(15, 36, 66, 0.20)',
+      strongRule: 'rgba(2, 119, 181, 0.52)',
+      spineTab: consultancyBlue,
       dotColor: 'rgba(15, 36, 66, 0.075)',
       logoUri: brand.logoOnLightDataUri || brand.logoDataUri,
-      shutterEdge: divDarkAccent,
+      shutterEdge: consultancyBlue,
     };
   }
 
   return {
     isPaper: false,
     bgStyle: {
-      background: 'linear-gradient(180deg, #0A1628 0%, #0C1B31 62%, #0A1628 100%)',
+      backgroundColor: '#0A1628',
     } as React.CSSProperties,
     solidBg: '#0A1628',
     ink: '#F8FAFC',
     muted: '#CBD5E1',
-    accent: '#F5D78E',
+    accent: brassDark,
+    deepAccent: brassHighlight,
     brass: brassBright,
-    frameStroke: 'rgba(229, 193, 104, 0.24)',
-    ruleStroke: 'rgba(229, 193, 104, 0.24)',
-    hairline: 'rgba(229, 193, 104, 0.26)',
+    frameStroke: 'rgba(229, 193, 104, 0.23)',
+    ruleStroke: 'rgba(229, 193, 104, 0.23)',
+    hairline: 'rgba(229, 193, 104, 0.28)',
+    strongRule: 'rgba(197, 160, 89, 0.56)',
     spineTab: brassDark,
-    dotColor: 'rgba(255, 255, 255, 0.065)',
+    dotColor: 'rgba(255, 255, 255, 0.068)',
     logoUri: brand.logoOnDarkDataUri || brand.logoDataUri,
     shutterEdge: brassDark,
   };
 }
 
-const IconWhatsappHairline: React.FC<{ color: string; size?: number }> = ({
+const IconWhatsappHairline: React.FC<{ color: string; size?: number; strokeWidth?: number }> = ({
   color,
   size = 19,
+  strokeWidth = 1.5,
 }) => (
   <svg
     width={size}
@@ -104,7 +113,7 @@ const IconWhatsappHairline: React.FC<{ color: string; size?: number }> = ({
     viewBox="0 0 24 24"
     fill="none"
     stroke={color}
-    strokeWidth={1.5}
+    strokeWidth={strokeWidth}
     strokeLinecap="round"
     strokeLinejoin="round"
     style={{ display: 'block', flexShrink: 0 }}
@@ -115,17 +124,18 @@ const IconWhatsappHairline: React.FC<{ color: string; size?: number }> = ({
   </svg>
 );
 
-const IconMeridianGlobeHairline: React.FC<{ color: string; size?: number }> = ({
-  color,
-  size = 19,
-}) => (
+const IconMeridianGlobeHairline: React.FC<{
+  color: string;
+  size?: number;
+  strokeWidth?: number;
+}> = ({ color, size = 19, strokeWidth = 1.5 }) => (
   <svg
     width={size}
     height={size}
     viewBox="0 0 24 24"
     fill="none"
     stroke={color}
-    strokeWidth={1.5}
+    strokeWidth={strokeWidth}
     strokeLinecap="round"
     strokeLinejoin="round"
     style={{ display: 'block', flexShrink: 0 }}
@@ -147,7 +157,7 @@ const IconHairlineCheck: React.FC<{ color: string; size?: number }> = ({
     viewBox="0 0 24 24"
     fill="none"
     stroke={color}
-    strokeWidth={1.9}
+    strokeWidth={2.1}
     strokeLinecap="round"
     strokeLinejoin="round"
     style={{ display: 'block', flexShrink: 0 }}
@@ -167,7 +177,7 @@ const IconHairlineCross: React.FC<{ color: string; size?: number }> = ({
     viewBox="0 0 24 24"
     fill="none"
     stroke={color}
-    strokeWidth={1.8}
+    strokeWidth={2.0}
     strokeLinecap="round"
     strokeLinejoin="round"
     style={{ display: 'block', flexShrink: 0 }}
@@ -178,35 +188,156 @@ const IconHairlineCross: React.FC<{ color: string; size?: number }> = ({
   </svg>
 );
 
-const Calibration24TickArc: React.FC<{
+/**
+ * Unboxed 1.5px-stroke Vernier Caliper & Precision Attorney Seal SVG (ported from flagship `studio-os`).
+ */
+export const IconCaliperAttorneySeal: React.FC<{
+  color: string;
+  accentColor: string;
+  surfaceFill: string;
+  size?: number;
+  caliperProgress?: number;
+}> = ({ color, accentColor, surfaceFill, size = 68, caliperProgress = 1 }) => {
+  const jawSlideX = 24 + (1 - Math.max(0, Math.min(1, caliperProgress))) * 8;
+  const ticks = [16, 20, 24, 28, 32, 36, 40, 44];
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 60 60"
+      fill="none"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ display: 'block', flexShrink: 0 }}
+      aria-hidden="true"
+    >
+      <circle
+        cx="30"
+        cy="30"
+        r="25"
+        stroke={color}
+        strokeOpacity="0.42"
+        strokeDasharray="3.2 3.2"
+      />
+      <circle cx="30" cy="30" r="21" />
+      <line x1="12" y1="25" x2="48" y2="25" strokeWidth={1.7} />
+      <line
+        x1="12"
+        y1="29.5"
+        x2="46"
+        y2="29.5"
+        stroke={accentColor}
+        strokeWidth={1.2}
+        strokeOpacity="0.85"
+      />
+      {ticks.map((tx, idx) => (
+        <line
+          key={tx}
+          x1={tx}
+          y1={idx % 2 === 0 ? 21.5 : 22.8}
+          x2={tx}
+          y2={25}
+          stroke={idx % 2 === 0 ? accentColor : color}
+          strokeWidth={idx % 2 === 0 ? 1.4 : 1.05}
+        />
+      ))}
+      <path d="M16 17v18.5l4.2-4.2V25" strokeWidth={1.65} />
+      <g transform={`translate(${(jawSlideX - 24).toFixed(2)}, 0)`}>
+        <path d="M35 19v16.5l-4.2-4.2V25" stroke={color} strokeWidth={1.65} />
+        <rect
+          x="29.5"
+          y="23"
+          width="7.5"
+          height="6.5"
+          rx="1"
+          fill={surfaceFill}
+          stroke={accentColor}
+          strokeWidth={1.35}
+        />
+        <line x1="33.25" y1="20.5" x2="33.25" y2="23" stroke={color} strokeWidth={1.3} />
+      </g>
+      <path d="M22 41.5h16" stroke={accentColor} strokeWidth={1.3} strokeOpacity="0.82" />
+      <circle cx="30" cy="41.5" r="2" fill={color} stroke="none" />
+    </svg>
+  );
+};
+
+/**
+ * Unboxed 1.5px-stroke Sovereign Legal Shield & Scales Crest SVG.
+ */
+export const IconSovereignLegalShield: React.FC<{
+  color: string;
+  accentColor: string;
+  size?: number;
+  drawProgress?: number;
+}> = ({ color, accentColor, size = 68, drawProgress = 1 }) => {
+  const dashOffset = (1 - Math.max(0, Math.min(1, drawProgress))) * 140;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 60 60"
+      fill="none"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ display: 'block', flexShrink: 0 }}
+      aria-hidden="true"
+    >
+      <circle cx="30" cy="30" r="25" stroke={color} strokeOpacity="0.38" strokeDasharray="3 3.4" />
+      <path
+        d="M30 11 L45 17 V29.5 C45 39.2 38.6 46.2 30 49.5 C21.4 46.2 15 39.2 15 29.5 V17 Z"
+        strokeDasharray={140}
+        strokeDashoffset={dashOffset}
+        strokeWidth={1.65}
+      />
+      <line x1="30" y1="19" x2="30" y2="41" stroke={accentColor} strokeWidth={1.5} />
+      <line x1="21" y1="24.5" x2="39" y2="24.5" stroke={accentColor} strokeWidth={1.45} />
+      <path d="M21 24.5 L18 31.5 H24 Z" stroke={color} strokeWidth={1.3} />
+      <path d="M39 24.5 L36 31.5 H42 Z" stroke={color} strokeWidth={1.3} />
+      <line x1="25" y1="41" x2="35" y2="41" stroke={color} strokeWidth={1.5} />
+    </svg>
+  );
+};
+
+/**
+ * Primitive 1 — `CalibrationArc24`: Continuous `01 / 24` .. `24 / 24` precision calibration arc.
+ * Sweeps smoothly across all 24 reel sub-beats (never static per-chapter jumps).
+ */
+export const CalibrationArc24: React.FC<{
   activeTick: number;
   surface: SignatureSurfaceMode;
   latinFont: string;
 }> = ({ activeTick, surface, latinFont }) => {
   const isPaper = surface === 'paper';
-  const cx = 8;
-  const cy = 312;
-  const rBase = 136;
-  const startDeg = -44;
-  const sweepDeg = 88;
+  const cx = 10;
+  const cy = 326;
+  const rBase = 152;
+  const rGuide = 148;
+  const startDeg = -45;
+  const sweepDeg = 90;
   const totalTicks = 24;
 
   const baseTickStroke = isPaper ? 'rgba(15, 36, 66, 0.14)' : 'rgba(255, 255, 255, 0.16)';
-  const passedTickStroke = isPaper ? 'rgba(3, 105, 161, 0.38)' : 'rgba(56, 189, 248, 0.38)';
+  const passedTickStroke = isPaper ? 'rgba(2, 119, 181, 0.40)' : 'rgba(56, 189, 248, 0.40)';
   const guideStroke = isPaper ? 'rgba(15, 36, 66, 0.08)' : 'rgba(229, 193, 104, 0.15)';
-  const activeStroke = isPaper ? '#0369A1' : '#38BDF8';
+  const activeStroke = isPaper ? '#0277B5' : '#38BDF8';
   const activeDotFill = isPaper ? '#8C6D2F' : '#F5D78E';
   const readoutColor = isPaper ? '#64748B' : '#94A3B8';
-  const activeReadoutColor = isPaper ? '#0369A1' : '#F5D78E';
+  const activeReadoutColor = isPaper ? '#0277B5' : '#F5D78E';
 
   const a0 = (startDeg * Math.PI) / 180;
   const a1 = ((startDeg + sweepDeg) * Math.PI) / 180;
-  const rGuide = 132;
   const gx0 = (cx + rGuide * Math.cos(a0)).toFixed(2);
   const gy0 = (cy + rGuide * Math.sin(a0)).toFixed(2);
   const gx1 = (cx + rGuide * Math.cos(a1)).toFixed(2);
   const gy1 = (cy + rGuide * Math.sin(a1)).toFixed(2);
 
+  const clampedTick = Math.min(24, Math.max(1, Math.round(activeTick)));
   const tickNodes: React.ReactNode[] = [];
   for (let i = 1; i <= totalTicks; i++) {
     const deg = startDeg + ((i - 1) / (totalTicks - 1)) * sweepDeg;
@@ -214,13 +345,13 @@ const Calibration24TickArc: React.FC<{
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
 
-    if (i === activeTick) {
+    if (i === clampedTick) {
       const x1 = cx + (rBase - 2) * cos;
       const y1 = cy + (rBase - 2) * sin;
-      const x2 = cx + (rBase + 10) * cos;
-      const y2 = cy + (rBase + 10) * sin;
-      const dx = cx + (rBase + 15) * cos;
-      const dy = cy + (rBase + 15) * sin;
+      const x2 = cx + (rBase + 10.5) * cos;
+      const y2 = cy + (rBase + 10.5) * sin;
+      const dx = cx + (rBase + 15.5) * cos;
+      const dy = cy + (rBase + 15.5) * sin;
       tickNodes.push(
         <g key={i}>
           <line
@@ -229,14 +360,14 @@ const Calibration24TickArc: React.FC<{
             x2={x2}
             y2={y2}
             stroke={activeStroke}
-            strokeWidth={2.3}
+            strokeWidth={2.4}
             strokeLinecap="round"
           />
-          <circle cx={dx} cy={dy} r={2.4} fill={activeDotFill} />
+          <circle cx={dx} cy={dy} r={2.5} fill={activeDotFill} />
         </g>
       );
     } else {
-      const len = i % 6 === 0 ? 8 : 5;
+      const len = i % 6 === 0 ? 8.5 : 5.4;
       const x1 = cx + rBase * cos;
       const y1 = cy + rBase * sin;
       const x2 = cx + (rBase + len) * cos;
@@ -248,8 +379,8 @@ const Calibration24TickArc: React.FC<{
           y1={y1}
           x2={x2}
           y2={y2}
-          stroke={i < activeTick ? passedTickStroke : baseTickStroke}
-          strokeWidth={i < activeTick ? 1.3 : 1.1}
+          stroke={i < clampedTick ? passedTickStroke : baseTickStroke}
+          strokeWidth={i < clampedTick ? 1.35 : 1.15}
           strokeLinecap="round"
         />
       );
@@ -272,16 +403,16 @@ const Calibration24TickArc: React.FC<{
       />
       {tickNodes}
       <text
-        x="68"
-        y="198"
+        x="74"
+        y="200"
         direction="ltr"
         fontFamily={latinFont}
-        fontSize="14.5"
+        fontSize="15"
         fontWeight={800}
         fill={activeReadoutColor}
         style={{ fontVariantNumeric: 'lining-nums tabular-nums', direction: 'ltr' }}
       >
-        {String(activeTick).padStart(2, '0')}
+        {String(clampedTick).padStart(2, '0')}
         <tspan fill={readoutColor} fontWeight={600}>
           {' / 24'}
         </tspan>
@@ -290,6 +421,31 @@ const Calibration24TickArc: React.FC<{
   );
 };
 
+export function resolveContinuous24Tick(params: {
+  globalFrame: number;
+  totalFrames: number;
+  fps: number;
+  subBeatTimestampsSec?: number[];
+}): number {
+  const { globalFrame, totalFrames, fps, subBeatTimestampsSec } = params;
+  if (Array.isArray(subBeatTimestampsSec) && subBeatTimestampsSec.length >= 4) {
+    const currentSec = globalFrame / Math.max(1, fps);
+    let reached = 1;
+    for (let i = 0; i < subBeatTimestampsSec.length; i++) {
+      if (currentSec + 0.02 >= subBeatTimestampsSec[i]) {
+        reached = i + 1;
+      }
+    }
+    const scaled = Math.round((reached / subBeatTimestampsSec.length) * 24);
+    return Math.min(24, Math.max(1, scaled));
+  }
+  const clamped = Math.max(0, Math.min(Math.max(1, totalFrames - 1), globalFrame));
+  return Math.min(
+    24,
+    Math.max(1, Math.floor((clamped / Math.max(1, totalFrames - 1)) * 24) + 1)
+  );
+}
+
 const FolioPointerBadge: React.FC<{
   chapterNo: string;
   totalLabel: string;
@@ -297,8 +453,8 @@ const FolioPointerBadge: React.FC<{
   latinFont: string;
 }> = ({ chapterNo, totalLabel, surface, latinFont }) => {
   const isPaper = surface === 'paper';
-  const stroke = isPaper ? '#0369A1' : '#F5D78E';
-  const fill = isPaper ? 'rgba(3, 105, 161, 0.06)' : 'rgba(245, 215, 142, 0.08)';
+  const stroke = isPaper ? '#0277B5' : '#F5D78E';
+  const fill = isPaper ? 'rgba(2, 119, 181, 0.06)' : 'rgba(245, 215, 142, 0.08)';
   const numColor = isPaper ? '#0F2442' : '#F8FAFC';
   const totalColor = isPaper ? '#475569' : '#94A3B8';
   const pathD =
@@ -350,154 +506,387 @@ const FolioPointerBadge: React.FC<{
   );
 };
 
-function renderHeadlineWithHighlight(params: {
-  headline: string;
-  highlightText?: string;
-  direction: ResolvedMotionBrand['direction'];
-  inkColor: string;
-  accentColor: string;
-  latinFont: string;
-}): React.ReactNode {
-  const { headline, highlightText, direction, inkColor, accentColor, latinFont } = params;
-  if (!highlightText || !highlightText.trim()) {
-    return (
-      <BidiText
-        text={headline}
-        direction={direction}
-        latinFont={latinFont}
-        latinWeight={800}
-      />
-    );
-  }
-  const needle = highlightText.trim();
-  const idx = headline.indexOf(needle);
-  if (idx === -1) {
-    return (
-      <BidiText
-        text={headline}
-        direction={direction}
-        latinFont={latinFont}
-        latinWeight={800}
-      />
-    );
-  }
-  const before = headline.slice(0, idx);
-  const match = headline.slice(idx, idx + needle.length);
-  const after = headline.slice(idx + needle.length);
+interface HighlightedWordToken {
+  text: string;
+  accent: boolean;
+}
 
-  return (
-    <>
-      {before ? (
-        <BidiText text={before} direction={direction} latinFont={latinFont} latinWeight={800} />
-      ) : null}
-      <span style={{ color: accentColor }}>
-        <BidiText
-          text={match}
-          direction={direction}
-          latinFont={latinFont}
-          latinWeight={800}
-          latinColor={accentColor}
-        />
-      </span>
-      {after ? (
-        <BidiText text={after} direction={direction} latinFont={latinFont} latinWeight={800} />
-      ) : null}
-    </>
-  );
+function tokenizeHeadlineWithHighlight(
+  headline: string,
+  highlightText?: string
+): HighlightedWordToken[] {
+  const cleanHeadline = headline.trim();
+  if (!cleanHeadline) return [];
+  const needle = (highlightText || '').trim();
+  const matchStart = needle ? cleanHeadline.indexOf(needle) : -1;
+  const matchEnd = matchStart >= 0 ? matchStart + needle.length : -1;
+
+  const tokens: HighlightedWordToken[] = [];
+  const wordRe = /\S+/g;
+  let m: RegExpExecArray | null;
+  while ((m = wordRe.exec(cleanHeadline)) !== null) {
+    const wStart = m.index;
+    const wEnd = wStart + m[0].length;
+    const overlaps = matchStart >= 0 && wStart < matchEnd && wEnd > matchStart;
+    tokens.push({ text: m[0], accent: overlaps });
+  }
+  return tokens;
 }
 
 /**
- * Un-occluded Editorial Print Photograph Plate (`blur(0px)` + continuous 60fps parallax `1.02 -> 1.09`).
- * Zero overlapping text cards or boxes ever touch the photograph.
+ * Primitive 2 — `SeamlessEditorialPlate`:
+ * Full-canvas `inset: 35px` chamfer-clipped `9:16` editorial still-life backdrop whose top and bottom
+ * edges melt seamlessly into `#0A1628` (`dark`) or `#F3EFE6` (`paper`) via multi-stop CSS `mask-image`
+ * + directional upper/lower scrims. Strictly ZERO rectangular border boxes, ZERO L-corner brackets.
  */
-const EditorialPrintPlate: React.FC<{
+export const SeamlessEditorialPlate: React.FC<{
   src: string;
-  top: number;
-  height: number;
+  surface: SignatureSurfaceMode;
   globalFrame: number;
   startFrame: number;
   endFrame: number;
-  borderStroke: string;
   objectPosition?: string;
+  panYOffset?: number;
+  upperMeltStopPct?: number;
+  lowerSolidStopPct?: number;
+  lowerFadeStopPct?: number;
+  warmDuskGlow?: boolean;
   staticStill?: boolean;
 }> = ({
   src,
-  top,
-  height,
+  surface,
   globalFrame,
   startFrame,
   endFrame,
-  borderStroke,
-  objectPosition = 'center 56%',
+  objectPosition = 'center 58%',
+  panYOffset = 0,
+  upperMeltStopPct = 43,
+  lowerSolidStopPct = 13,
+  lowerFadeStopPct = 26,
+  warmDuskGlow = false,
   staticStill = false,
 }) => {
   const safeEnd = Math.max(startFrame + 1, endFrame);
+  const minScaleForOffset = 1.025 + Math.abs(panYOffset) / 860;
+  const scaleFrom = Math.max(1.025, minScaleForOffset);
+  const scaleTo = scaleFrom + 0.065;
+
   const scale = staticStill
-    ? 1.03
-    : interpolate(globalFrame, [startFrame, safeEnd], [1.02, 1.09], {
+    ? scaleFrom + 0.015
+    : interpolate(globalFrame, [startFrame, safeEnd], [scaleFrom, scaleTo], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       });
   const driftY = staticStill
-    ? 0
-    : interpolate(globalFrame, [startFrame, safeEnd], [10, -10], {
+    ? panYOffset
+    : panYOffset +
+      interpolate(globalFrame, [startFrame, safeEnd], [13, -13], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       });
   const driftX = staticStill
     ? 0
-    : interpolate(globalFrame, [startFrame, safeEnd], [-4, 4], {
+    : interpolate(globalFrame, [startFrame, safeEnd], [-5, 5], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       });
+
+  const isPaper = surface === 'paper';
+  const solidHex = isPaper ? '#F3EFE6' : '#0A1628';
+  const softRgba86 = isPaper ? 'rgba(243, 239, 230, 0.88)' : 'rgba(10, 22, 40, 0.86)';
+  const softRgba0 = isPaper ? 'rgba(243, 239, 230, 0)' : 'rgba(10, 22, 40, 0)';
+  const lowerSolid = isPaper ? 'rgba(243, 239, 230, 0.98)' : 'rgba(10, 22, 40, 0.97)';
+  const lowerMid = isPaper ? 'rgba(243, 239, 230, 0.82)' : 'rgba(10, 22, 40, 0.80)';
+
+  const maskTopZero = Math.max(0, upperMeltStopPct - 3);
+  const maskTopMid = Math.min(92, upperMeltStopPct + 6);
+  const maskTopFull = Math.min(96, upperMeltStopPct + 16);
+  const maskBotFull = Math.max(maskTopFull + 2, 100 - lowerFadeStopPct);
+  const maskBotMid = Math.max(maskBotFull, 100 - Math.max(3, lowerSolidStopPct - 3));
+  const cssAlphaMask = `linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) ${maskTopZero}%, rgba(0,0,0,0.48) ${maskTopMid}%, rgba(0,0,0,1) ${maskTopFull}%, rgba(0,0,0,1) ${maskBotFull}%, rgba(0,0,0,0.24) ${maskBotMid}%, rgba(0,0,0,0) 100%)`;
 
   return (
     <div
       style={{
         position: 'absolute',
-        top,
-        left: 68,
-        right: 68,
-        height,
-        border: `1px solid ${borderStroke}`,
+        left: 35,
+        right: 35,
+        top: 35,
+        bottom: 35,
         overflow: 'hidden',
-        backgroundColor: '#081220',
+        clipPath: 'polygon(0 0, 100% 0, 100% 100%, 26px 100%, 0 calc(100% - 26px))',
+        zIndex: 6,
+        pointerEvents: 'none',
       }}
+      aria-hidden="true"
     >
-      <Img
-        src={staticFile(normalizeMediaPath(src))}
+      <div
         style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          objectPosition,
-          filter: 'blur(0px)',
-          transform: `translate3d(${driftX.toFixed(2)}px, ${driftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`,
-          transformOrigin: '50% 58%',
+          position: 'absolute',
+          inset: 0,
+          WebkitMaskImage: cssAlphaMask,
+          maskImage: cssAlphaMask,
+        }}
+      >
+        <Img
+          src={staticFile(normalizeMediaPath(src))}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition,
+            filter: 'blur(0px)',
+            transform: `translate3d(${driftX.toFixed(2)}px, ${driftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`,
+            transformOrigin: '50% 62%',
+          }}
+        />
+      </div>
+
+      {warmDuskGlow ? (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'radial-gradient(ellipse 72% 42% at 50% 64%, rgba(229, 193, 104, 0.14) 0%, rgba(229, 193, 104, 0) 70%)',
+            mixBlendMode: isPaper ? 'multiply' : 'screen',
+          }}
+        />
+      ) : null}
+
+      {/* Upper directional scrim dissolving seamlessly into chapter surface */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: `linear-gradient(180deg, ${solidHex} 0%, ${solidHex} ${upperMeltStopPct}%, ${softRgba86} ${
+            upperMeltStopPct + 8
+          }%, ${softRgba0} ${upperMeltStopPct + 17}%)`,
         }}
       />
-      {/* Corner 8px architectural registration ticks inside plate */}
-      <svg
-        viewBox="0 0 944 826"
-        preserveAspectRatio="none"
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
-        aria-hidden="true"
-      >
-        <path
-          d="M 14 28 V 14 H 28 M 916 14 H 930 V 28 M 14 798 V 812 H 28 M 916 812 H 930 V 798"
-          fill="none"
-          stroke="rgba(245, 215, 142, 0.45)"
-          strokeWidth={1.2}
-        />
-      </svg>
+
+      {/* Quiet lower scrim behind HighlightedCaptionOverlay (bottom: 226px) & Print Footer (bottom: 132px) */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: `linear-gradient(0deg, ${lowerSolid} 0%, ${lowerMid} ${lowerSolidStopPct}%, ${softRgba0} ${lowerFadeStopPct}%)`,
+        }}
+      />
     </div>
   );
 };
 
 /**
- * Word-Synced Single-Line Unboxed Caption Strip at `bottom: 226px`.
+ * Primitive 3 — `CenteredEditorialHeader`:
+ * Symmetrically center-aligned upper-third editorial typography (`IBM Plex Sans Arabic`, `letterSpacing: "0px"`)
+ * clearing `CalibrationArc24` (`left: 152, right: 152`) with 1 decisive keyword accented in Brass (`#C5A059`)
+ * on dark chapters or Consultancy Blue (`#0277B5`) on warm cotton paper chapters.
  */
-const WordSyncedCaptionStrip: React.FC<{
+export const CenteredEditorialHeader: React.FC<{
+  eyebrow?: string;
+  headline: string;
+  highlightText?: string;
+  subheadline?: string;
+  top?: number;
+  fontSize?: number;
+  localFrame: number;
+  fps: number;
+  surface: SignatureSurfaceMode;
+  brand: ResolvedMotionBrand;
+  headingFont: string;
+  latinFont: string;
+  emblem?: React.ReactNode;
+  staticStill?: boolean;
+}> = ({
+  eyebrow,
+  headline,
+  highlightText,
+  subheadline,
+  top = 190,
+  fontSize,
+  localFrame,
+  fps,
+  surface,
+  brand,
+  headingFont,
+  latinFont,
+  emblem,
+  staticStill = false,
+}) => {
+  const tokens = resolveSurfaceTokens(brand, surface);
+  const resolvedFontSize =
+    fontSize ?? (headline.length > 58 ? 48 : headline.length > 44 ? 52 : 56);
+  const words = tokenizeHeadlineWithHighlight(headline, highlightText);
+
+  const kickerP = staticStill
+    ? 1
+    : spring({
+        frame: Math.max(0, localFrame - 2),
+        fps,
+        config: INSTITUTIONAL_SPRING,
+      });
+  const ruleGrow = staticStill
+    ? 1
+    : interpolate(localFrame, [3, 24], [0, 1], {
+        easing: SHUTTER_EASING,
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
+  const subP = staticStill
+    ? 1
+    : spring({
+        frame: Math.max(0, localFrame - 18),
+        fps,
+        config: INSTITUTIONAL_SPRING,
+      });
+
+  const keywordColor = tokens.isPaper ? tokens.accent : '#E5C168';
+
+  return (
+    <div
+      dir={brand.direction}
+      style={{
+        position: 'absolute',
+        top,
+        left: 148,
+        right: 148,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        textAlign: 'center',
+      }}
+    >
+      {emblem ? (
+        <div
+          style={{
+            marginBottom: 10,
+            opacity: kickerP,
+            transform: `scale(${interpolate(kickerP, [0, 1], [0.92, 1]).toFixed(4)})`,
+          }}
+        >
+          {emblem}
+        </div>
+      ) : null}
+
+      {eyebrow ? (
+        <div
+          style={{
+            ...ARABIC_TYPOGRAPHY_LOCK,
+            fontSize: 22.5,
+            fontWeight: 600,
+            color: tokens.isPaper ? tokens.brass : '#C5A059',
+            marginBottom: 10,
+            opacity: kickerP,
+            transform: `translateY(${interpolate(kickerP, [0, 1], [10, 0]).toFixed(2)}px)`,
+          }}
+        >
+          <BidiText
+            text={eyebrow}
+            direction={brand.direction}
+            latinFont={latinFont}
+            latinWeight={800}
+          />
+        </div>
+      ) : null}
+
+      {/* Centered 1.5px Architectural Accent Hairline */}
+      <div
+        style={{
+          width: 92,
+          height: 1.5,
+          backgroundColor: tokens.isPaper ? tokens.accent : '#C5A059',
+          marginBottom: 14,
+          transform: `scaleX(${ruleGrow.toFixed(3)})`,
+          transformOrigin: 'center center',
+        }}
+      />
+
+      <h1
+        style={{
+          ...ARABIC_TYPOGRAPHY_LOCK,
+          fontFamily: headingFont,
+          margin: 0,
+          fontSize: resolvedFontSize,
+          fontWeight: 700,
+          lineHeight: 1.22,
+          color: tokens.ink,
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'center',
+          alignItems: 'baseline',
+          columnGap: '0.24em',
+          rowGap: '0.08em',
+          textShadow: tokens.isPaper ? 'none' : '0 2px 18px rgba(6, 14, 26, 0.72)',
+        }}
+      >
+        {words.map((word, idx) => {
+          const wp = staticStill
+            ? 1
+            : spring({
+                frame: Math.max(0, localFrame - (5 + idx * 2)),
+                fps,
+                config: INSTITUTIONAL_SPRING,
+              });
+          const wordInk = word.accent ? keywordColor : tokens.ink;
+          return (
+            <span
+              key={`${idx}-${word.text}`}
+              style={{
+                ...ARABIC_TYPOGRAPHY_LOCK,
+                display: 'inline-block',
+                color: wordInk,
+                opacity: interpolate(wp, [0, 0.45, 1], [0, 1, 1], {
+                  extrapolateLeft: 'clamp',
+                  extrapolateRight: 'clamp',
+                }),
+                transform: `translateY(${interpolate(wp, [0, 1], [13, 0]).toFixed(2)}px)`,
+              }}
+            >
+              <BidiText
+                text={word.text}
+                direction={brand.direction}
+                latinFont={latinFont}
+                latinWeight={800}
+                latinColor={wordInk}
+              />
+            </span>
+          );
+        })}
+      </h1>
+
+      {subheadline ? (
+        <p
+          style={{
+            ...ARABIC_TYPOGRAPHY_LOCK,
+            margin: '14px 0 0 0',
+            maxWidth: 740,
+            fontSize: 26,
+            fontWeight: 500,
+            lineHeight: 1.44,
+            color: tokens.muted,
+            opacity: subP,
+            transform: `translateY(${interpolate(subP, [0, 1], [10, 0]).toFixed(2)}px)`,
+          }}
+        >
+          <BidiText
+            text={subheadline}
+            direction={brand.direction}
+            latinFont={latinFont}
+            latinWeight={700}
+          />
+        </p>
+      ) : null}
+    </div>
+  );
+};
+
+/**
+ * Primitive 4 — `HighlightedCaptionOverlay`:
+ * Brisk single-line 4–6 word unboxed caption strip locked at `bottom: 226px` with dynamic focal
+ * keyword accenting (`#F5D78E` / `#C5A059` on dark, `#0277B5` on warm paper). Zero pill, zero box.
+ */
+export const HighlightedCaptionOverlay: React.FC<{
   globalFrame: number;
   fps: number;
   surface: SignatureSurfaceMode;
@@ -513,9 +902,9 @@ const WordSyncedCaptionStrip: React.FC<{
   if (!activePhrase || activePhrase.words.length === 0) return null;
 
   const isPaper = surface === 'paper';
-  const upcomingInk = isPaper ? 'rgba(15, 36, 66, 0.68)' : 'rgba(243, 239, 230, 0.72)';
-  const spokenInk = isPaper ? '#0F2442' : '#F3EFE6';
-  const activeAccent = isPaper ? '#0369A1' : '#F5D78E';
+  const upcomingInk = isPaper ? 'rgba(15, 36, 66, 0.66)' : 'rgba(248, 250, 252, 0.72)';
+  const spokenInk = isPaper ? '#0F2442' : '#F8FAFC';
+  const focalAccent = isPaper ? '#0277B5' : '#F5D78E';
 
   const phraseStartFrame = Math.round(activePhrase.startSec * fps);
   const phraseEndFrame = Math.round(activePhrase.endSec * fps);
@@ -527,14 +916,17 @@ const WordSyncedCaptionStrip: React.FC<{
   });
   const fadeOut = interpolate(
     globalFrame,
-    [Math.max(phraseStartFrame + 4, phraseEndFrame - 5), Math.max(phraseStartFrame + 6, phraseEndFrame + 2)],
+    [
+      Math.max(phraseStartFrame + 4, phraseEndFrame - 5),
+      Math.max(phraseStartFrame + 6, phraseEndFrame + 2),
+    ],
     [1, 0],
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
 
   const charCount = activePhrase.words.reduce((acc, w) => acc + w.text.length, 0);
   const fontSize =
-    charCount > 40 ? 29 : charCount > 33 || activePhrase.words.length >= 6 ? 32 : 36;
+    charCount > 41 ? 30 : charCount > 34 || activePhrase.words.length >= 6 ? 33 : 37;
 
   return (
     <div
@@ -551,31 +943,37 @@ const WordSyncedCaptionStrip: React.FC<{
         flexWrap: 'nowrap',
         alignItems: 'baseline',
         justifyContent: 'center',
-        columnGap: '0.25em',
+        columnGap: '0.26em',
         whiteSpace: 'nowrap',
         overflow: 'visible',
         fontSize,
         fontWeight: 700,
         lineHeight: 1.3,
-        opacity: Math.min(interpolate(enter, [0, 0.5, 1], [0, 1, 1]), fadeOut),
+        opacity: Math.min(interpolate(enter, [0, 0.45, 1], [0, 1, 1]), fadeOut),
         transform: `translateY(${interpolate(enter, [0, 1], [8, 0]).toFixed(2)}px)`,
-        textShadow: isPaper ? 'none' : '0 2px 16px rgba(6, 14, 26, 0.92)',
+        textShadow: isPaper ? 'none' : '0 2px 18px rgba(4, 10, 20, 0.94)',
         zIndex: 32,
         pointerEvents: 'none',
       }}
     >
       {activePhrase.words.map((w, idx) => {
+        const isFocal = Boolean(w.accent);
         const ramp = interpolate(
           currentSec,
-          [w.startSec - 0.04, w.startSec + 0.03, w.endSec + 0.06, w.endSec + 0.25],
-          [0, 1, 1, w.accent ? 0.95 : 0.5],
+          [w.startSec - 0.05, w.startSec + 0.03, w.endSec + 0.08, w.endSec + 0.28],
+          [0, 1, 1, isFocal ? 1 : 0.45],
           { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
         );
-        const color = interpolateColors(
-          ramp,
-          [0, 0.5, 1],
-          [upcomingInk, spokenInk, activeAccent]
+        const color = isFocal
+          ? interpolateColors(ramp, [0, 0.35, 1], [upcomingInk, focalAccent, focalAccent])
+          : interpolateColors(ramp, [0, 0.45, 1], [upcomingInk, spokenInk, focalAccent]);
+        const liftY = interpolate(
+          currentSec,
+          [w.startSec - 0.04, w.startSec + 0.06, w.endSec + 0.14],
+          [0, -2.0, 0],
+          { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
         );
+
         return (
           <span
             key={`${activePhrase.id}-${idx}`}
@@ -583,6 +981,7 @@ const WordSyncedCaptionStrip: React.FC<{
               ...ARABIC_TYPOGRAPHY_LOCK,
               display: 'inline-block',
               color,
+              transform: `translateY(${liftY.toFixed(2)}px)`,
             }}
           >
             <BidiText
@@ -600,46 +999,389 @@ const WordSyncedCaptionStrip: React.FC<{
 };
 
 /**
- * Chapter 2 Variant A — Swiss Architectural 5-Day Statutory Countdown Timeline SVG (`#F3EFE6` Warm Cotton Paper).
+ * Chapter 01 Beat 03-04 — Unboxed 1.5px Mid-Screen Mini-Diagram (`top: 454..694px`, clear above lower sculpture).
+ */
+const HookMiniDiagramOverlay: React.FC<{
+  config: SignatureHookMiniDiagramConfig;
+  revealProgress: number;
+  drawProgress: number;
+  surface: SignatureSurfaceMode;
+  brand: ResolvedMotionBrand;
+  headingFont: string;
+  latinFont: string;
+}> = ({
+  config,
+  revealProgress,
+  drawProgress,
+  surface,
+  brand,
+  headingFont,
+  latinFont,
+}) => {
+  const isPaper = surface === 'paper';
+  const ink = isPaper ? '#0F2442' : '#F8FAFC';
+  const muted = isPaper ? '#475569' : '#CBD5E1';
+  const brass = isPaper ? '#8C6D2F' : '#F5D78E';
+  const sapphire = isPaper ? '#0277B5' : '#38BDF8';
+  const hairline = isPaper ? 'rgba(15, 36, 66, 0.22)' : 'rgba(229, 193, 104, 0.30)';
+
+  const xRight = 856;
+  const xMid = 462;
+  const xLeft = 68;
+  const span = xRight - xLeft;
+
+  return (
+    <div
+      dir={brand.direction}
+      style={{
+        position: 'absolute',
+        top: 456,
+        left: 78,
+        right: 78,
+        opacity: interpolate(revealProgress, [0, 0.4, 1], [0, 1, 1], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        }),
+        transform: `translateY(${interpolate(revealProgress, [0, 1], [16, 0]).toFixed(2)}px)`,
+      }}
+    >
+      {/* Top 1px Architectural Boundary Hairline */}
+      <div
+        style={{
+          height: 1,
+          width: `${(drawProgress * 100).toFixed(1)}%`,
+          backgroundColor: hairline,
+          marginInlineStart: 0,
+          marginInlineEnd: 'auto',
+          marginBottom: 18,
+        }}
+      />
+
+      {config.kind === 'state-bridge' ? (
+        <>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr 1.15fr',
+              alignItems: 'baseline',
+              columnGap: 14,
+              textAlign: 'center',
+              marginBottom: 10,
+            }}
+          >
+            <div style={{ ...ARABIC_TYPOGRAPHY_LOCK, fontSize: 23, fontWeight: 600, color: ink }}>
+              <BidiText
+                text={config.originLabel}
+                direction={brand.direction}
+                latinFont={latinFont}
+                latinWeight={800}
+                latinColor={sapphire}
+              />
+            </div>
+            <div style={{ ...ARABIC_TYPOGRAPHY_LOCK, fontSize: 23, fontWeight: 700, color: sapphire }}>
+              <BidiText
+                text={config.midLabel}
+                direction={brand.direction}
+                latinFont={latinFont}
+                latinWeight={800}
+                latinColor={sapphire}
+              />
+            </div>
+            <div style={{ ...ARABIC_TYPOGRAPHY_LOCK, fontSize: 24, fontWeight: 700, color: brass }}>
+              <BidiText
+                text={config.terminalLabel}
+                direction={brand.direction}
+                latinFont={latinFont}
+                latinWeight={800}
+                latinColor={brass}
+              />
+            </div>
+          </div>
+
+          <svg
+            viewBox="0 0 924 72"
+            width={924}
+            height={72}
+            direction="ltr"
+            style={{ display: 'block', overflow: 'visible', direction: 'ltr' }}
+            aria-hidden="true"
+          >
+            <line x1={xLeft} y1={32} x2={xRight} y2={32} stroke={hairline} strokeWidth={1.5} />
+            <line
+              x1={xRight}
+              y1={32}
+              x2={xRight - span * drawProgress}
+              y2={32}
+              stroke={drawProgress > 0.72 ? brass : sapphire}
+              strokeWidth={2.8}
+            />
+            <circle cx={xRight} cy={32} r={6} fill={isPaper ? '#F3EFE6' : '#0A1628'} stroke={sapphire} strokeWidth={2} />
+            <circle
+              cx={xMid}
+              cy={32}
+              r={7}
+              fill={isPaper ? '#F3EFE6' : '#0A1628'}
+              stroke={drawProgress >= 0.48 ? sapphire : hairline}
+              strokeWidth={2}
+            />
+            <circle
+              cx={xLeft}
+              cy={32}
+              r={10}
+              fill={isPaper ? '#F3EFE6' : '#0A1628'}
+              stroke={drawProgress >= 0.9 ? brass : hairline}
+              strokeWidth={2.2}
+            />
+            {drawProgress >= 0.9 ? <circle cx={xLeft} cy={32} r={4} fill={brass} /> : null}
+            {config.datumTag ? (
+              <text
+                x={xMid}
+                y={64}
+                textAnchor="middle"
+                fontFamily={latinFont}
+                fontSize="15.5"
+                fontWeight={800}
+                fill={brass}
+                letterSpacing="1.2px"
+                style={{ fontVariantNumeric: 'lining-nums tabular-nums', direction: 'ltr' }}
+              >
+                {config.datumTag}
+              </text>
+            ) : null}
+          </svg>
+        </>
+      ) : (
+        <>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              marginBottom: 10,
+            }}
+          >
+            <span style={{ ...ARABIC_TYPOGRAPHY_LOCK, fontSize: 24, fontWeight: 600, color: ink }}>
+              <BidiText
+                text={config.originLabel}
+                direction={brand.direction}
+                latinFont={latinFont}
+                latinWeight={800}
+              />
+            </span>
+            <span style={{ ...ARABIC_TYPOGRAPHY_LOCK, fontSize: 25, fontWeight: 700, color: brass }}>
+              <BidiText
+                text={config.terminalLabel}
+                direction={brand.direction}
+                latinFont={latinFont}
+                latinWeight={800}
+                latinColor={brass}
+              />
+            </span>
+          </div>
+
+          <svg
+            viewBox="0 0 924 84"
+            width={924}
+            height={84}
+            direction="ltr"
+            style={{ display: 'block', overflow: 'visible', direction: 'ltr' }}
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="sig_hook_thresh" x1="100%" y1="0%" x2="0%" y2="0%">
+                <stop offset="0%" stopColor="#0277B5" />
+                <stop offset="68%" stopColor="#38BDF8" />
+                <stop offset="100%" stopColor="#F5D78E" />
+              </linearGradient>
+            </defs>
+            {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+              const tx = xRight - t * span;
+              const isGate = t === 0.75 || t === 1;
+              return (
+                <line
+                  key={t}
+                  x1={tx}
+                  y1={isGate ? 14 : 24}
+                  x2={tx}
+                  y2={isGate ? 56 : 46}
+                  stroke={t === 1 ? brass : hairline}
+                  strokeWidth={t === 1 ? 2.3 : 1.2}
+                />
+              );
+            })}
+            <line x1={xLeft} y1={35} x2={xRight} y2={35} stroke={hairline} strokeWidth={1.6} />
+            <rect
+              x={xRight - span * 0.76 * drawProgress}
+              y={29}
+              width={span * 0.76 * drawProgress}
+              height={12}
+              fill="url(#sig_hook_thresh)"
+            />
+            {/* Shortfall dashed deficit zone between 0.76 cap and 1.00 required threshold */}
+            {drawProgress > 0.72 ? (
+              <g opacity={interpolate(drawProgress, [0.72, 1], [0, 1])}>
+                <rect
+                  x={xLeft}
+                  y={27}
+                  width={span * 0.24}
+                  height={16}
+                  fill="none"
+                  stroke={brass}
+                  strokeWidth={1.6}
+                  strokeDasharray="5 4"
+                />
+                <text
+                  x={xLeft + span * 0.12}
+                  y={74}
+                  textAnchor="middle"
+                  fontFamily={headingFont}
+                  fontSize="19"
+                  fontWeight={700}
+                  fill={brass}
+                >
+                  {config.midLabel}
+                </text>
+              </g>
+            ) : null}
+            {config.datumTag ? (
+              <text
+                x={xRight}
+                y={73}
+                textAnchor="end"
+                fontFamily={latinFont}
+                fontSize="15"
+                fontWeight={800}
+                fill={sapphire}
+                letterSpacing="1.1px"
+                style={{ fontVariantNumeric: 'lining-nums tabular-nums', direction: 'ltr' }}
+              >
+                {config.datumTag}
+              </text>
+            ) : null}
+          </svg>
+        </>
+      )}
+
+      {config.caption ? (
+        <div
+          style={{
+            ...ARABIC_TYPOGRAPHY_LOCK,
+            marginTop: 10,
+            paddingTop: 10,
+            borderTop: `1px solid ${hairline}`,
+            fontSize: 23.5,
+            fontWeight: 500,
+            color: muted,
+            textAlign: 'center',
+          }}
+        >
+          <BidiText
+            text={config.caption}
+            direction={brand.direction}
+            latinFont={latinFont}
+            latinWeight={700}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+function resolveChapterBeatFrames(
+  chapter: SignatureChapterSpec,
+  startFrame: number,
+  durationInFrames: number,
+  fps: number,
+  defaultRatios: number[]
+): number[] {
+  if (Array.isArray(chapter.beatTimesSec) && chapter.beatTimesSec.length > 0) {
+    return defaultRatios.map((fallbackRatio, idx) => {
+      const tSec = chapter.beatTimesSec?.[idx];
+      if (typeof tSec === 'number' && Number.isFinite(tSec)) {
+        return Math.max(0, Math.round(tSec * fps) - startFrame);
+      }
+      return Math.round(durationInFrames * fallbackRatio);
+    });
+  }
+  return defaultRatios.map((r) => Math.round(durationInFrames * r));
+}
+
+/**
+ * Chapter 02 Variant A — Progressive 4-Beat Swiss 5-Day Statutory Countdown Timeline SVG (`top: 382..836px`
+ * on `#F3EFE6` Warm Cotton Paper, strictly above the melted warm-travertine sculpture at `y = 890..1620px`).
  */
 const StatutoryCountdownDiagram: React.FC<{
+  chapter: SignatureChapterSpec;
   config: StatutoryCountdownDiagramConfig;
+  startFrame: number;
   localFrame: number;
   durationInFrames: number;
   fps: number;
   brand: ResolvedMotionBrand;
   headingFont: string;
   latinFont: string;
-}> = ({ config, localFrame, durationInFrames, fps, brand, headingFont, latinFont }) => {
+}> = ({
+  chapter,
+  config,
+  startFrame,
+  localFrame,
+  durationInFrames,
+  fps,
+  brand,
+  headingFont,
+  latinFont,
+}) => {
   const totalDays = Math.max(3, Math.min(7, config.totalDays ?? 5));
   const dayPrefix = config.dayPrefix || 'اليوم';
   const navy = '#0F2442';
-  const sapphire = brand.palette.lightAccent || '#0369A1';
+  const sapphire = '#0277B5';
   const brass = '#7A5C1E';
-  const brassFill = 'rgba(197, 160, 89, 0.18)';
+  const brassFill = 'rgba(197, 160, 89, 0.20)';
   const hairline = 'rgba(15, 36, 66, 0.18)';
 
-  // Caliper sweeps smoothly across stations 0 -> (totalDays - 1) over first 44% of chapter, then holds on Day 05
-  const sweepEnd = Math.max(36, Math.round(durationInFrames * 0.44));
-  const progress = interpolate(localFrame, [8, sweepEnd], [0, 1], {
-    easing: SHUTTER_EASING,
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  // 4 progressive voice-synced beats: Beat 1 (Arrival), Beat 2 (5-Day Sweep), Beat 3 (Day 5 Deemed Lock), Beat 4 (Consequence Strip)
+  const [b1F, b2F, b3F, b4F] = resolveChapterBeatFrames(
+    chapter,
+    startFrame,
+    durationInFrames,
+    fps,
+    [0.03, 0.23, 0.52, 0.74]
+  );
 
-  // RTL timeline: Day 01 on right (x=834), Day 05 on left (x=110)
-  const xStart = 834;
-  const xEnd = 110;
+  const beat1P = spring({ frame: Math.max(0, localFrame - b1F), fps, config: INSTITUTIONAL_SPRING });
+  const sweepSpan = Math.max(28, b3F - b2F);
+  const progress =
+    localFrame < b2F
+      ? 0
+      : interpolate(localFrame, [b2F, b2F + sweepSpan], [0, 1], {
+          easing: SHUTTER_EASING,
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        });
+  const beat3P =
+    localFrame < b3F - 4
+      ? 0
+      : spring({ frame: Math.max(0, localFrame - b3F), fps, config: INSTITUTIONAL_SPRING });
+  const beat4P =
+    localFrame < b4F - 2
+      ? 0
+      : spring({ frame: Math.max(0, localFrame - b4F), fps, config: INSTITUTIONAL_SPRING });
+  const beat4Wipe =
+    localFrame < b4F
+      ? 0
+      : interpolate(localFrame, [b4F, b4F + 22], [0, 1], {
+          easing: SHUTTER_EASING,
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        });
+
+  const xStart = 838;
+  const xEnd = 106;
   const caliperX = interpolate(progress, [0, 1], [xStart, xEnd]);
   const activeDayIdx = Math.min(totalDays - 1, Math.floor(progress * totalDays * 0.999));
-  const lockSpring = spring({
-    frame: Math.max(0, localFrame - Math.round(sweepEnd * 0.85)),
-    fps,
-    config: INSTITUTIONAL_SPRING,
-  });
   const clockSweepDeg =
-    progress >= 0.82
-      ? interpolate(localFrame, [Math.round(sweepEnd * 0.82), durationInFrames], [0, 260], {
+    localFrame >= b4F
+      ? interpolate(localFrame, [b4F, durationInFrames], [0, 250], {
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
         })
@@ -649,30 +1391,31 @@ const StatutoryCountdownDiagram: React.FC<{
     <div
       style={{
         position: 'absolute',
-        top: 472,
+        top: 382,
         left: 68,
         right: 68,
-        height: 1110,
+        height: 454,
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
       }}
     >
-      {/* Top Unopened Inbox Seal Specimen Strip */}
+      {/* Beat 1 — Arrival / Sealed Inbox Status Strip */}
       <div
         dir={brand.direction}
         style={{
           borderTop: `1.5px solid ${navy}`,
           borderBottom: `1px solid ${hairline}`,
-          padding: '22px 4px',
+          padding: '13px 4px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          opacity: beat1P,
+          transform: `translateY(${interpolate(beat1P, [0, 1], [10, 0]).toFixed(2)}px)`,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-          {/* Naked 1.5px Unopened Wax-Sealed Envelope Vector */}
-          <svg width={52} height={40} viewBox="0 0 52 40" fill="none" aria-hidden="true">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <svg width={44} height={34} viewBox="0 0 52 40" fill="none" aria-hidden="true">
             <rect x="2" y="4" width="48" height="32" stroke={navy} strokeWidth="1.5" />
             <path d="M2 5L26 23L50 5" stroke={navy} strokeWidth="1.5" />
             <circle cx="26" cy="22" r="5.5" fill="#F3EFE6" stroke={brass} strokeWidth="1.6" />
@@ -682,7 +1425,7 @@ const StatutoryCountdownDiagram: React.FC<{
             style={{
               ...ARABIC_TYPOGRAPHY_LOCK,
               fontFamily: headingFont,
-              fontSize: 27,
+              fontSize: 25,
               fontWeight: 700,
               color: navy,
             }}
@@ -692,6 +1435,7 @@ const StatutoryCountdownDiagram: React.FC<{
               direction={brand.direction}
               latinFont={latinFont}
               latinWeight={800}
+              latinColor={sapphire}
             />
           </span>
         </div>
@@ -699,9 +1443,9 @@ const StatutoryCountdownDiagram: React.FC<{
         <span
           style={{
             fontFamily: latinFont,
-            fontSize: 21,
+            fontSize: 20,
             fontWeight: 800,
-            color: brass,
+            color: progress >= 0.94 ? brass : sapphire,
             direction: 'ltr',
             fontVariantNumeric: 'lining-nums tabular-nums',
           }}
@@ -710,15 +1454,14 @@ const StatutoryCountdownDiagram: React.FC<{
         </span>
       </div>
 
-      {/* Main 5-Day Swiss Caliper Countdown Axis SVG + Callout */}
-      <div style={{ position: 'relative', width: 944, height: 430 }}>
+      {/* Beat 2 & Beat 3 — 5-Day Swiss Caliper Countdown Axis + Deemed-Receipt Verdict */}
+      <div style={{ position: 'relative', width: 944, height: 222 }}>
         <svg
-          viewBox="0 0 944 330"
+          viewBox="0 0 944 176"
           width={944}
-          height={330}
+          height={176}
           style={{ display: 'block', overflow: 'visible', direction: 'ltr' }}
         >
-          {/* Architectural millimeter grid ruler ticks */}
           {Array.from({ length: 41 }).map((_, idx) => {
             const x = xEnd + ((xStart - xEnd) * idx) / 40;
             const major = idx % 10 === 0;
@@ -726,30 +1469,26 @@ const StatutoryCountdownDiagram: React.FC<{
               <line
                 key={idx}
                 x1={x}
-                y1={major ? 148 : 158}
+                y1={major ? 72 : 80}
                 x2={x}
-                y2={major ? 192 : 182}
+                y2={major ? 108 : 100}
                 stroke={navy}
-                strokeOpacity={major ? 0.42 : 0.18}
+                strokeOpacity={major ? 0.42 : 0.16}
                 strokeWidth={major ? 1.4 : 1}
               />
             );
           })}
 
-          {/* Base Axis Hairline */}
-          <line x1={xEnd} y1={170} x2={xStart} y2={170} stroke={navy} strokeOpacity={0.26} strokeWidth={1.5} />
-
-          {/* Active Animated Progress Beam (RTL right -> left) */}
+          <line x1={xEnd} y1={90} x2={xStart} y2={90} stroke={navy} strokeOpacity={0.25} strokeWidth={1.5} />
           <line
             x1={xStart}
-            y1={170}
+            y1={90}
             x2={caliperX}
-            y2={170}
+            y2={90}
             stroke={progress >= 0.94 ? brass : sapphire}
             strokeWidth={3.2}
           />
 
-          {/* 5 Day Stations (RTL: 01 at right -> 05 at left) */}
           {Array.from({ length: totalDays }).map((_, i) => {
             const ratio = i / (totalDays - 1);
             const cx = xStart - (xStart - xEnd) * ratio;
@@ -762,24 +1501,24 @@ const StatutoryCountdownDiagram: React.FC<{
               <g key={i}>
                 <circle
                   cx={cx}
-                  cy={170}
-                  r={isTerminal ? 19 : 13}
-                  fill={reached ? (isTerminal ? brassFill : '#F3EFE6') : '#F3EFE6'}
+                  cy={90}
+                  r={isTerminal ? 17 : 12}
+                  fill={reached && isTerminal ? brassFill : '#F3EFE6'}
                   stroke={nodeStroke}
                   strokeWidth={isTerminal ? 2.2 : 1.6}
                 />
                 {reached ? (
-                  <circle cx={cx} cy={170} r={isTerminal ? 6.5 : 4.5} fill={nodeStroke} />
+                  <circle cx={cx} cy={90} r={isTerminal ? 6 : 4.2} fill={nodeStroke} />
                 ) : null}
 
                 <text
                   x={cx}
-                  y={104}
+                  y={42}
                   textAnchor="middle"
                   fontFamily={latinFont}
-                  fontSize={isTerminal ? '32' : '27'}
+                  fontSize={isTerminal ? '28' : '24'}
                   fontWeight={800}
-                  fill={reached ? (isTerminal ? brass : navy) : 'rgba(15,36,66,0.45)'}
+                  fill={reached ? (isTerminal ? brass : navy) : 'rgba(15,36,66,0.42)'}
                   style={{ fontVariantNumeric: 'lining-nums tabular-nums', direction: 'ltr' }}
                 >
                   {numStr}
@@ -787,12 +1526,12 @@ const StatutoryCountdownDiagram: React.FC<{
 
                 <text
                   x={cx}
-                  y={246}
+                  y={144}
                   textAnchor="middle"
                   fontFamily={headingFont}
-                  fontSize={isTerminal ? '22' : '20'}
+                  fontSize={isTerminal ? '20' : '18.5'}
                   fontWeight={isTerminal ? 700 : 600}
-                  fill={reached ? navy : 'rgba(15,36,66,0.52)'}
+                  fill={reached ? navy : 'rgba(15,36,66,0.50)'}
                 >
                   {dayPrefix}
                 </text>
@@ -800,107 +1539,68 @@ const StatutoryCountdownDiagram: React.FC<{
             );
           })}
 
-          {/* Ticking Brass Vernier Caliper Cursor (strictly framed between y=104 numerals and y=246 labels) */}
-          <g transform={`translate(${caliperX.toFixed(2)}, 170)`}>
-            <line x1={0} y1={-40} x2={0} y2={40} stroke={brass} strokeWidth={1.8} />
-            <path d="M -9 -42 H 9 L 0 -29 Z" fill={brass} />
-            <path d="M -9 42 H 9 L 0 29 Z" fill={brass} />
-          </g>
-
-          {/* Architectural Leader from Station 05 down to Terminal Callout */}
-          <g opacity={interpolate(lockSpring, [0, 1], [0.2, 1])}>
-            <line x1={xEnd} y1={264} x2={xEnd} y2={316} stroke={brass} strokeWidth={1.6} />
-            <line x1={xEnd} y1={316} x2={xStart} y2={316} stroke={brass} strokeWidth={1.4} />
-          </g>
+          {localFrame >= b2F - 2 ? (
+            <g transform={`translate(${caliperX.toFixed(2)}, 90)`}>
+              <line x1={0} y1={-30} x2={0} y2={30} stroke={brass} strokeWidth={1.8} />
+              <path d="M -8 -32 H 8 L 0 -21 Z" fill={brass} />
+              <path d="M -8 32 H 8 L 0 21 Z" fill={brass} />
+            </g>
+          ) : null}
         </svg>
 
-        <div
-          dir={brand.direction}
-          style={{
-            ...ARABIC_TYPOGRAPHY_LOCK,
-            fontFamily: headingFont,
-            marginTop: 8,
-            fontSize: 31,
-            fontWeight: 700,
-            color: brass,
-            textAlign: 'center',
-            opacity: interpolate(lockSpring, [0, 1], [0.2, 1]),
-            transform: `translateY(${interpolate(lockSpring, [0, 1], [12, 0]).toFixed(2)}px)`,
-          }}
-        >
-          <BidiText
-            text={config.terminalTag}
-            direction={brand.direction}
-            latinFont={latinFont}
-            latinWeight={800}
-            latinColor={brass}
-          />
-        </div>
+        {/* Beat 3 — Day 05 Deemed-Receipt Legal Verdict */}
+        {beat3P > 0.01 ? (
+          <div
+            dir={brand.direction}
+            style={{
+              ...ARABIC_TYPOGRAPHY_LOCK,
+              fontFamily: headingFont,
+              marginTop: 2,
+              fontSize: 27,
+              fontWeight: 700,
+              color: brass,
+              textAlign: 'center',
+              opacity: beat3P,
+              transform: `translateY(${interpolate(beat3P, [0, 1], [10, 0]).toFixed(2)}px)`,
+            }}
+          >
+            <BidiText
+              text={config.terminalTag}
+              direction={brand.direction}
+              latinFont={latinFont}
+              latinWeight={800}
+              latinColor={brass}
+            />
+          </div>
+        ) : null}
       </div>
 
-      {/* Lower Horological Objection Clock & Statutory Consequence Band */}
+      {/* Beat 4 — 1.5px-Ruled Objection Expiry Consequence Strip */}
       <div
         dir={brand.direction}
         style={{
-          borderTop: `1.5px solid ${navy}`,
-          borderBottom: `1.5px solid ${navy}`,
-          padding: '30px 8px',
+          borderTop: `1.5px solid rgba(2, 119, 181, 0.55)`,
+          borderBottom: `1.5px solid rgba(122, 92, 30, 0.55)`,
+          padding: '15px 6px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 28,
+          gap: 18,
+          opacity: beat4P,
+          clipPath: `inset(0 0 0 ${((1 - beat4Wipe) * 100).toFixed(2)}%)`,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 26 }}>
-          {/* Animated 1.5px Swiss Horological Objection Clock */}
-          <svg width={104} height={104} viewBox="0 0 104 104" fill="none" aria-hidden="true">
-            <circle cx="52" cy="52" r="46" stroke={navy} strokeWidth="1.5" />
-            <circle
-              cx="52"
-              cy="52"
-              r="39"
-              stroke={brass}
-              strokeWidth="1.2"
-              strokeDasharray="3 5"
-            />
-            {Array.from({ length: 12 }).map((_, k) => {
-              const a = (k * 30 * Math.PI) / 180;
-              return (
-                <line
-                  key={k}
-                  x1={52 + 39 * Math.cos(a)}
-                  y1={52 + 39 * Math.sin(a)}
-                  x2={52 + 45 * Math.cos(a)}
-                  y2={52 + 45 * Math.sin(a)}
-                  stroke={navy}
-                  strokeWidth={k % 3 === 0 ? 1.8 : 1.1}
-                />
-              );
-            })}
-            <line x1="52" y1="52" x2="52" y2="25" stroke={navy} strokeWidth="2" strokeLinecap="round" />
-            <g transform={`rotate(${clockSweepDeg.toFixed(1)} 52 52)`}>
-              <line
-                x1="52"
-                y1="56"
-                x2="52"
-                y2="16"
-                stroke={brass}
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </g>
-            <circle cx="52" cy="52" r="3.5" fill={brass} />
-          </svg>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <IconHairlineCross color={sapphire} size={26} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span
               style={{
                 ...ARABIC_TYPOGRAPHY_LOCK,
                 fontFamily: headingFont,
-                fontSize: 32,
+                fontSize: 26,
                 fontWeight: 700,
                 color: navy,
-                lineHeight: 1.3,
+                lineHeight: 1.28,
               }}
             >
               <BidiText
@@ -908,6 +1608,7 @@ const StatutoryCountdownDiagram: React.FC<{
                 direction={brand.direction}
                 latinFont={latinFont}
                 latinWeight={800}
+                latinColor={sapphire}
               />
             </span>
             {config.footnote ? (
@@ -915,10 +1616,9 @@ const StatutoryCountdownDiagram: React.FC<{
                 style={{
                   ...ARABIC_TYPOGRAPHY_LOCK,
                   fontFamily: headingFont,
-                  fontSize: 24,
+                  fontSize: 21,
                   fontWeight: 500,
                   color: '#475569',
-                  lineHeight: 1.4,
                 }}
               >
                 <BidiText
@@ -931,132 +1631,204 @@ const StatutoryCountdownDiagram: React.FC<{
             ) : null}
           </div>
         </div>
+
+        <svg width={58} height={58} viewBox="0 0 104 104" fill="none" aria-hidden="true">
+          <circle cx="52" cy="52" r="45" stroke={navy} strokeWidth="2.2" />
+          <circle cx="52" cy="52" r="37" stroke={brass} strokeWidth="1.6" strokeDasharray="4 6" />
+          <line x1="52" y1="52" x2="52" y2="26" stroke={navy} strokeWidth="2.6" strokeLinecap="round" />
+          <g transform={`rotate(${clockSweepDeg.toFixed(1)} 52 52)`}>
+            <line x1="52" y1="56" x2="52" y2="16" stroke={brass} strokeWidth="2.6" strokeLinecap="round" />
+          </g>
+          <circle cx="52" cy="52" r="4" fill={brass} />
+        </svg>
       </div>
     </div>
   );
 };
 
 /**
- * Chapter 2 Variant B — Swiss Architectural Passport Horizon Alignment Bar SVG (`#F3EFE6` Warm Cotton Paper).
+ * Chapter 02 Variant B — Progressive 4-Beat Swiss Passport Horizon Alignment Bar SVG (`top: 382..838px`
+ * on `#F3EFE6` Warm Cotton Paper, strictly above the melted family sapphire-crystal sculpture).
  */
 const HorizonAlignmentDiagram: React.FC<{
+  chapter: SignatureChapterSpec;
   config: HorizonAlignmentDiagramConfig;
+  startFrame: number;
   localFrame: number;
   durationInFrames: number;
   fps: number;
   brand: ResolvedMotionBrand;
   headingFont: string;
   latinFont: string;
-}> = ({ config, localFrame, fps, brand, headingFont, latinFont }) => {
+}> = ({
+  chapter,
+  config,
+  startFrame,
+  localFrame,
+  durationInFrames,
+  fps,
+  brand,
+  headingFont,
+  latinFont,
+}) => {
   const navy = '#0F2442';
-  const sapphire = brand.palette.lightAccent || '#0369A1';
+  const sapphire = '#0277B5';
   const brass = '#8C6D2F';
   const warningCrimson = '#9E1B24';
   const hairline = 'rgba(15, 36, 66, 0.18)';
 
-  const datumSpring = spring({
-    frame: Math.max(0, localFrame - 8),
+  // 4 progressive voice-synced beats: Beat 1 (+60d Datum Rule), Beat 2 (Track 1 Compliant), Beat 3 (Track 2 Shortfall), Beat 4 (Truncation Strip)
+  const [b1F, b2F, b3F, b4F] = resolveChapterBeatFrames(
+    chapter,
+    startFrame,
+    durationInFrames,
     fps,
-    config: INSTITUTIONAL_SPRING,
-  });
+    [0.03, 0.27, 0.54, 0.76]
+  );
 
-  // Bars grow from right (x=916) leftward toward x=28 in RTL
+  const datumP = spring({ frame: Math.max(0, localFrame - b1F), fps, config: INSTITUTIONAL_SPRING });
+  const trackTriggerFrames = [b2F, b3F];
+  const beat4P =
+    localFrame < b4F - 2
+      ? 0
+      : spring({ frame: Math.max(0, localFrame - b4F), fps, config: INSTITUTIONAL_SPRING });
+  const beat4Wipe =
+    localFrame < b4F
+      ? 0
+      : interpolate(localFrame, [b4F, b4F + 22], [0, 1], {
+          easing: SHUTTER_EASING,
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        });
+
   const barRightX = 916;
   const maxSpanPx = 840;
-  const requiredBasePx = Math.round(maxSpanPx * 0.72); // 605px
-  const requiredBufferPx = Math.round(maxSpanPx * 0.2); // 168px (+60d)
-  const datumX = barRightX - requiredBasePx - requiredBufferPx; // 143px
+  const requiredBasePx = Math.round(maxSpanPx * 0.72);
+  const requiredBufferPx = Math.round(maxSpanPx * 0.2);
+  const datumX = barRightX - requiredBasePx - requiredBufferPx;
 
   return (
     <div
       style={{
         position: 'absolute',
-        top: 468,
+        top: 382,
         left: 68,
         right: 68,
-        height: 1114,
+        height: 454,
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
       }}
     >
-      {/* Top Legend / Statutory Datum Key */}
+      {/* Beat 1 — Top Statutory Datum Legend */}
       <div
         dir={brand.direction}
         style={{
           borderTop: `1.5px solid ${navy}`,
           borderBottom: `1px solid ${hairline}`,
-          padding: '20px 4px',
+          padding: '12px 4px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          fontSize: 23,
+          fontSize: 21.5,
           fontWeight: 600,
           color: navy,
+          opacity: datumP,
+          transform: `translateY(${interpolate(datumP, [0, 1], [10, 0]).toFixed(2)}px)`,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 26 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 22, height: 10, backgroundColor: sapphire, display: 'inline-block' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <span style={{ width: 18, height: 9, backgroundColor: sapphire, display: 'inline-block' }} />
             <span>
               <BidiText text={config.baseSegmentLabel} direction={brand.direction} latinFont={latinFont} />
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 22, height: 10, backgroundColor: brass, display: 'inline-block' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <span style={{ width: 18, height: 9, backgroundColor: brass, display: 'inline-block' }} />
             <span style={{ color: brass, fontWeight: 700 }}>
-              <BidiText text={config.bufferSegmentLabel} direction={brand.direction} latinFont={latinFont} />
+              <BidiText
+                text={config.bufferSegmentLabel}
+                direction={brand.direction}
+                latinFont={latinFont}
+                latinWeight={800}
+                latinColor={brass}
+              />
             </span>
           </div>
         </div>
 
         <span style={{ color: brass, fontWeight: 700 }}>
-          <BidiText text={config.datumLabel} direction={brand.direction} latinFont={latinFont} />
+          <BidiText
+            text={config.datumLabel}
+            direction={brand.direction}
+            latinFont={latinFont}
+            latinWeight={800}
+            latinColor={brass}
+          />
         </span>
       </div>
 
-      {/* Main Swiss Alignment Bars + Vertical Brass Datum Line */}
-      <div style={{ position: 'relative', width: 944, height: 676, display: 'flex', flexDirection: 'column', justifyContent: 'space-around' }}>
-        {/* Full-Height Vertical Datum & Base Reference Lines */}
+      {/* Beat 2 & Beat 3 — Progressive Dual Family Passport Alignment Tracks */}
+      <div
+        style={{
+          position: 'relative',
+          width: 944,
+          height: 300,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-around',
+        }}
+      >
         <svg
-          viewBox="0 0 944 676"
+          viewBox="0 0 944 300"
           width={944}
-          height={676}
+          height={300}
           style={{ position: 'absolute', inset: 0, pointerEvents: 'none', direction: 'ltr' }}
           aria-hidden="true"
         >
           <line
             x1={barRightX - requiredBasePx}
-            y1={16}
+            y1={8}
             x2={barRightX - requiredBasePx}
-            y2={660}
+            y2={292}
             stroke={navy}
             strokeOpacity={0.22}
             strokeWidth={1.3}
-            strokeDasharray="5 6"
+            strokeDasharray="5 5"
           />
-          <g opacity={datumSpring}>
+          <g opacity={datumP}>
             <line
               x1={datumX}
-              y1={8}
+              y1={4}
               x2={datumX}
-              y2={666}
+              y2={294}
               stroke={brass}
               strokeWidth={2.2}
               strokeDasharray="7 5"
             />
-            <path d={`M ${datumX - 9} 8 H ${datumX + 9} L ${datumX} 23 Z`} fill={brass} />
+            <path d={`M ${datumX - 8} 4 H ${datumX + 8} L ${datumX} 17 Z`} fill={brass} />
           </g>
         </svg>
 
         {config.tracks.slice(0, 2).map((track, idx) => {
-          const rowSpring = spring({
-            frame: Math.max(0, localFrame - (16 + idx * 24)),
-            fps,
-            config: INSTITUTIONAL_SPRING,
-          });
-          const baseW = Math.max(40, Math.round(requiredBasePx * Math.min(1.05, track.baseRatio) * rowSpring));
-          const bufW = Math.max(0, Math.round(requiredBufferPx * Math.min(1.25, track.bufferRatio) * rowSpring));
+          const trigF = trackTriggerFrames[idx] ?? b2F;
+          const visible = localFrame >= trigF - 2;
+          const rowSpring = visible
+            ? spring({
+                frame: Math.max(0, localFrame - trigF),
+                fps,
+                config: INSTITUTIONAL_SPRING,
+              })
+            : 0;
+          const baseW = Math.max(
+            24,
+            Math.round(requiredBasePx * Math.min(1.05, track.baseRatio) * rowSpring)
+          );
+          const bufW = Math.max(
+            0,
+            Math.round(requiredBufferPx * Math.min(1.25, track.bufferRatio) * rowSpring)
+          );
           const baseX = barRightX - baseW;
           const bufX = baseX - bufW;
           const isCompliant = track.status === 'compliant';
@@ -1071,8 +1843,10 @@ const HorizonAlignmentDiagram: React.FC<{
                 zIndex: 2,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 14,
-                padding: '10px 28px',
+                gap: 6,
+                padding: '2px 28px',
+                opacity: rowSpring,
+                transform: `translateY(${interpolate(rowSpring, [0, 1], [12, 0]).toFixed(2)}px)`,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
@@ -1080,128 +1854,117 @@ const HorizonAlignmentDiagram: React.FC<{
                   style={{
                     ...ARABIC_TYPOGRAPHY_LOCK,
                     fontFamily: headingFont,
-                    fontSize: 31,
+                    fontSize: 25,
                     fontWeight: 700,
                     color: navy,
                   }}
                 >
-                  <BidiText text={track.label} direction={brand.direction} latinFont={latinFont} latinWeight={800} />
-                </span>
-                {track.sublabel ? (
-                  <span
-                    style={{
-                      ...ARABIC_TYPOGRAPHY_LOCK,
-                      fontFamily: headingFont,
-                      fontSize: 23,
-                      fontWeight: 600,
-                      color: '#475569',
-                    }}
-                  >
-                    <BidiText text={track.sublabel} direction={brand.direction} latinFont={latinFont} latinWeight={700} />
-                  </span>
-                ) : null}
-              </div>
-
-              <svg
-                viewBox="0 0 944 82"
-                width={944}
-                height={82}
-                style={{ display: 'block', marginInlineStart: -28, direction: 'ltr', overflow: 'visible' }}
-              >
-                <line x1={28} y1={34} x2={barRightX} y2={34} stroke={navy} strokeOpacity={0.16} strokeWidth={1.5} />
-                <rect
-                  x={datumX}
-                  y={8}
-                  width={barRightX - datumX}
-                  height={52}
-                  fill="#F3EFE6"
-                  fillOpacity={0.5}
-                  stroke={navy}
-                  strokeOpacity={0.2}
-                  strokeWidth={1.2}
-                />
-                <rect
-                  x={baseX}
-                  y={8}
-                  width={baseW}
-                  height={52}
-                  fill={isCompliant ? sapphire : 'rgba(15, 36, 66, 0.8)'}
-                />
-                {bufW > 0 ? <rect x={bufX} y={8} width={bufW} height={52} fill={brass} /> : null}
-                {!isCompliant && rowSpring > 0.65 ? (
-                  <g opacity={interpolate(rowSpring, [0.65, 1], [0, 1])}>
-                    <rect
-                      x={datumX}
-                      y={8}
-                      width={Math.max(12, bufX - datumX)}
-                      height={52}
-                      fill="rgba(158, 27, 36, 0.10)"
-                      stroke={warningCrimson}
-                      strokeWidth={1.6}
-                      strokeDasharray="4 4"
-                    />
-                    <path
-                      d={`M ${datumX} 68 V 80 H ${bufX} V 68`}
-                      fill="none"
-                      stroke={warningCrimson}
-                      strokeWidth={1.6}
-                    />
-                  </g>
-                ) : null}
-              </svg>
-
-              <div
-                style={{
-                  ...ARABIC_TYPOGRAPHY_LOCK,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  fontSize: 26,
-                  fontWeight: 700,
-                  color: statusColor,
-                }}
-              >
-                {isCompliant ? (
-                  <IconHairlineCheck color={brass} size={23} />
-                ) : (
-                  <IconHairlineCross color={warningCrimson} size={21} />
-                )}
-                <span>
                   <BidiText
-                    text={track.verdictTag}
+                    text={track.label}
                     direction={brand.direction}
                     latinFont={latinFont}
                     latinWeight={800}
-                    latinColor={statusColor}
                   />
                 </span>
+                <div
+                  style={{
+                    ...ARABIC_TYPOGRAPHY_LOCK,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: 22.5,
+                    fontWeight: 700,
+                    color: statusColor,
+                  }}
+                >
+                  {isCompliant ? (
+                    <IconHairlineCheck color={brass} size={20} />
+                  ) : (
+                    <IconHairlineCross color={warningCrimson} size={19} />
+                  )}
+                  <span>
+                    <BidiText
+                      text={track.verdictTag}
+                      direction={brand.direction}
+                      latinFont={latinFont}
+                      latinWeight={800}
+                      latinColor={statusColor}
+                    />
+                  </span>
+                </div>
               </div>
+
+              <svg
+                viewBox="0 0 944 46"
+                width={944}
+                height={46}
+                style={{ display: 'block', marginInlineStart: -28, direction: 'ltr', overflow: 'visible' }}
+              >
+                <line x1={28} y1={23} x2={barRightX} y2={23} stroke={navy} strokeOpacity={0.15} strokeWidth={1.4} />
+                <rect
+                  x={datumX}
+                  y={6}
+                  width={barRightX - datumX}
+                  height={34}
+                  fill="#F3EFE6"
+                  fillOpacity={0.55}
+                  stroke={navy}
+                  strokeOpacity={0.2}
+                  strokeWidth={1.1}
+                />
+                <rect
+                  x={baseX}
+                  y={6}
+                  width={baseW}
+                  height={34}
+                  fill={isCompliant ? sapphire : 'rgba(15, 36, 66, 0.82)'}
+                />
+                {bufW > 0 ? <rect x={bufX} y={6} width={bufW} height={34} fill={brass} /> : null}
+                {!isCompliant && rowSpring > 0.65 ? (
+                  <rect
+                    x={datumX}
+                    y={6}
+                    width={Math.max(12, bufX - datumX)}
+                    height={34}
+                    fill="rgba(158, 27, 36, 0.11)"
+                    stroke={warningCrimson}
+                    strokeWidth={1.6}
+                    strokeDasharray="4 4"
+                    opacity={interpolate(rowSpring, [0.65, 1], [0, 1])}
+                  />
+                ) : null}
+              </svg>
             </div>
           );
         })}
       </div>
 
-      {/* Bottom 1.5px-Ruled Statutory Footnote Band */}
+      {/* Beat 4 — Bottom 1.5px-Ruled Truncation Consequence Band */}
       {config.footnote ? (
         <div
           dir={brand.direction}
           style={{
-            borderTop: `1.5px solid ${navy}`,
-            borderBottom: `1.5px solid ${navy}`,
-            padding: '24px 6px',
+            borderTop: `1.5px solid rgba(2, 119, 181, 0.55)`,
+            borderBottom: `1.5px solid rgba(140, 109, 47, 0.55)`,
+            padding: '14px 6px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
+            justifyContent: 'center',
+            gap: 12,
+            opacity: beat4P,
+            clipPath: `inset(0 0 0 ${((1 - beat4Wipe) * 100).toFixed(2)}%)`,
           }}
         >
+          <IconHairlineCross color={warningCrimson} size={23} />
           <span
             style={{
               ...ARABIC_TYPOGRAPHY_LOCK,
               fontFamily: headingFont,
-              fontSize: 27,
+              fontSize: 25,
               fontWeight: 700,
               color: navy,
-              lineHeight: 1.4,
+              lineHeight: 1.32,
+              textAlign: 'center',
             }}
           >
             <BidiText
@@ -1209,6 +1972,7 @@ const HorizonAlignmentDiagram: React.FC<{
               direction={brand.direction}
               latinFont={latinFont}
               latinWeight={800}
+              latinColor={sapphire}
             />
           </span>
         </div>
@@ -1218,7 +1982,388 @@ const HorizonAlignmentDiagram: React.FC<{
 };
 
 /**
- * Renders the outer `Signature Hybrid` print frame + single chapter surface.
+ * Primitive 5 — `ClimaxClosingChapter` (`04 / 04`):
+ * Full photographic dark or warm-paper closing stage over `SeamlessEditorialPlate`, featuring centered
+ * linear legal emblem (`IconCaliperAttorneySeal` / `IconSovereignLegalShield`), centered keyword-accented
+ * headline, `1.5px`-ruled 3-pillar `/` summary bar, and progressive `1.05x` optical-push contact reveal.
+ * Permanently replaces any bald white logo-only end card.
+ */
+export const ClimaxClosingChapter: React.FC<{
+  chapter: SignatureChapterSpec;
+  startFrame: number;
+  localFrame: number;
+  durationInFrames: number;
+  fps: number;
+  brand: ResolvedMotionBrand;
+  headingFont: string;
+  latinFont: string;
+  domain: string;
+  phone: string;
+}> = ({
+  chapter,
+  startFrame,
+  localFrame,
+  durationInFrames,
+  fps,
+  brand,
+  headingFont,
+  latinFont,
+  domain,
+  phone,
+}) => {
+  const tokens = resolveSurfaceTokens(brand, chapter.surface);
+  const [b1F, b2F, b3F] = resolveChapterBeatFrames(
+    chapter,
+    startFrame,
+    durationInFrames,
+    fps,
+    [0.02, 0.31, 0.57]
+  );
+
+  const emblemP = spring({
+    frame: Math.max(0, localFrame - b1F),
+    fps,
+    config: INSTITUTIONAL_SPRING,
+  });
+  const stripVisible = localFrame >= b2F - 2;
+  const stripP = stripVisible
+    ? spring({ frame: Math.max(0, localFrame - b2F), fps, config: INSTITUTIONAL_SPRING })
+    : 0;
+  const stripWipe = stripVisible
+    ? interpolate(localFrame, [b2F, b2F + 22], [0, 1], {
+        easing: SHUTTER_EASING,
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      })
+    : 0;
+
+  const ctaVisible = localFrame >= b3F - 2;
+  const ctaP = ctaVisible
+    ? spring({ frame: Math.max(0, localFrame - b3F), fps, config: INSTITUTIONAL_SPRING })
+    : 0;
+  const ctaScale = interpolate(ctaP, [0, 1], [0.97, 1.05]);
+
+  const emblemKind: SignatureLegalEmblem = chapter.legalEmblem || 'caliper-seal';
+  const emblemPrimary = tokens.isPaper ? tokens.accent : '#F5D78E';
+  const emblemSecondary = tokens.isPaper ? tokens.brass : '#38BDF8';
+  const emblemNode =
+    emblemKind === 'sovereign-shield' ? (
+      <IconSovereignLegalShield
+        color={emblemPrimary}
+        accentColor={emblemSecondary}
+        size={66}
+        drawProgress={emblemP}
+      />
+    ) : (
+      <IconCaliperAttorneySeal
+        color={emblemPrimary}
+        accentColor={emblemSecondary}
+        surfaceFill={tokens.solidBg}
+        size={66}
+        caliperProgress={emblemP}
+      />
+    );
+
+  const summaryItems =
+    chapter.monocleStrip && chapter.monocleStrip.length >= 2 ? chapter.monocleStrip : null;
+  const ctaHeading = chapter.ctaPrompt || chapter.authorityLine || '';
+
+  return (
+    <>
+      {/* Beat 1 — Centered Legal Emblem + Centered Eyebrow + Keyword-Accented Closing Headline */}
+      <CenteredEditorialHeader
+        eyebrow={chapter.eyebrow}
+        headline={chapter.headline}
+        highlightText={chapter.highlightText}
+        subheadline={chapter.subheadline}
+        top={180}
+        fontSize={chapter.headline.length > 48 ? 48 : 52}
+        localFrame={localFrame}
+        fps={fps}
+        surface={chapter.surface}
+        brand={brand}
+        headingFont={headingFont}
+        latinFont={latinFont}
+        emblem={emblemNode}
+      />
+
+      {/* Beat 2 — 1.5px-Ruled 3-Pillar Slash Summary Bar (`top: 506px`) */}
+      {summaryItems && stripVisible ? (
+        <div
+          dir={brand.direction}
+          style={{
+            position: 'absolute',
+            top: 508,
+            left: 74,
+            right: 74,
+            borderTop: `1.5px solid ${tokens.strongRule}`,
+            borderBottom: `1.5px solid ${
+              tokens.isPaper ? 'rgba(140, 109, 47, 0.52)' : 'rgba(229, 193, 104, 0.48)'
+            }`,
+            padding: '15px 6px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: 24,
+            fontWeight: 700,
+            color: tokens.ink,
+            opacity: stripP,
+            clipPath: `inset(0 0 0 ${((1 - stripWipe) * 100).toFixed(2)}%)`,
+          }}
+        >
+          {summaryItems.map((entry, idx) => (
+            <React.Fragment key={idx}>
+              {idx > 0 ? (
+                <span style={{ color: tokens.brass, fontFamily: latinFont, fontWeight: 500 }}>
+                  /
+                </span>
+              ) : null}
+              <span
+                style={{
+                  color:
+                    idx === summaryItems.length - 1
+                      ? tokens.isPaper
+                        ? tokens.accent
+                        : '#F5D78E'
+                      : tokens.ink,
+                }}
+              >
+                <BidiText
+                  text={entry}
+                  direction={brand.direction}
+                  latinFont={latinFont}
+                  latinWeight={800}
+                />
+              </span>
+            </React.Fragment>
+          ))}
+        </div>
+      ) : null}
+
+      {/* Beat 3 — Progressive 1.05x Optical-Push Unboxed Contact Lockup (`top: 604px`, clear above lower plate) */}
+      {ctaVisible ? (
+        <div
+          dir={brand.direction}
+          style={{
+            position: 'absolute',
+            top: summaryItems ? 604 : 526,
+            left: 72,
+            right: 72,
+            padding: '14px 0',
+            background: tokens.isPaper
+              ? 'radial-gradient(ellipse 74% 68% at 50% 52%, rgba(243, 239, 230, 0.84) 0%, rgba(243, 239, 230, 0) 100%)'
+              : 'radial-gradient(ellipse 74% 68% at 50% 52%, rgba(10, 22, 40, 0.78) 0%, rgba(10, 22, 40, 0) 100%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 12,
+            opacity: interpolate(ctaP, [0, 0.45, 1], [0, 1, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            }),
+            transform: `translateY(${interpolate(ctaP, [0, 1], [14, 0]).toFixed(2)}px) scale(${ctaScale.toFixed(4)})`,
+            transformOrigin: '50% 50%',
+            zIndex: 25,
+          }}
+        >
+          <div
+            style={{
+              width: 210,
+              height: 1.25,
+              backgroundColor: tokens.isPaper ? tokens.brass : 'rgba(245, 215, 142, 0.62)',
+            }}
+          />
+
+          {ctaHeading ? (
+            <div
+              style={{
+                ...ARABIC_TYPOGRAPHY_LOCK,
+                fontSize: 28.5,
+                fontWeight: 700,
+                color: tokens.ink,
+                textAlign: 'center',
+                textShadow: tokens.isPaper ? 'none' : '0 2px 18px rgba(4, 10, 20, 0.94)',
+              }}
+            >
+              <BidiText
+                text={ctaHeading}
+                direction={brand.direction}
+                latinFont={latinFont}
+                latinWeight={800}
+              />
+            </div>
+          ) : null}
+
+          <div
+            dir="ltr"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 18,
+              direction: 'ltr',
+              fontSize: 31,
+              fontWeight: 800,
+              color: tokens.isPaper ? tokens.ink : '#F5D78E',
+              textShadow: tokens.isPaper ? 'none' : '0 2px 20px rgba(4, 10, 20, 0.96)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+              <IconMeridianGlobeHairline
+                color={tokens.isPaper ? tokens.brass : '#F5D78E'}
+                size={25}
+                strokeWidth={1.65}
+              />
+              <bdi
+                dir="ltr"
+                style={{
+                  fontFamily: latinFont,
+                  fontWeight: 800,
+                  color: tokens.isPaper ? tokens.accent : '#F5D78E',
+                  letterSpacing: '0px',
+                  fontVariantNumeric: 'lining-nums tabular-nums',
+                }}
+              >
+                {domain}
+              </bdi>
+            </div>
+
+            {phone ? (
+              <>
+                <span style={{ color: tokens.brass, fontSize: 25 }}>•</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                  <IconWhatsappHairline
+                    color={tokens.isPaper ? tokens.accent : '#F5D78E'}
+                    size={25}
+                    strokeWidth={1.65}
+                  />
+                  <bdi
+                    dir="ltr"
+                    style={{
+                      fontFamily: latinFont,
+                      fontWeight: 800,
+                      color: tokens.isPaper ? tokens.ink : '#F5D78E',
+                      letterSpacing: '0px',
+                      fontVariantNumeric: 'lining-nums tabular-nums',
+                    }}
+                  >
+                    {phone}
+                  </bdi>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+};
+
+/**
+ * Primitive 6 — `CurtainShutterWipe`:
+ * Physical `11-frame` horizontal (`RTL`) or vertical (`top-to-bottom`) full-frame paper/ink curtain wipe
+ * led by a `1.5px` crisp accent rule (`#C5A059` Brass / `#0277B5` Consultancy Blue).
+ */
+export const CurtainShutterWipe: React.FC<{
+  mode?: SignatureCurtainTransition;
+  progress: number;
+  direction: ResolvedMotionBrand['direction'];
+  shutterEdgeColor: string;
+  outgoingNode: React.ReactNode;
+  incomingNode: React.ReactNode;
+}> = ({
+  mode = 'shutter',
+  progress,
+  direction,
+  shutterEdgeColor,
+  outgoingNode,
+  incomingNode,
+}) => {
+  if (mode === 'optical-defocus') {
+    const active = progress < 0.5 ? outgoingNode : incomingNode;
+    const blurPx =
+      progress < 0.5
+        ? interpolate(progress, [0, 0.5], [0, 9])
+        : interpolate(progress, [0.5, 1], [9, 0]);
+    return <AbsoluteFill style={{ filter: `blur(${blurPx.toFixed(2)}px)` }}>{active}</AbsoluteFill>;
+  }
+
+  const wipePct = progress * 100;
+  const outScale = interpolate(progress, [0, 1], [1, 1.034]);
+  const inScale = interpolate(progress, [0, 1], [1.026, 1]);
+  const isVertical = mode === 'curtain-vertical';
+  const ruleTopPx = 34 + 1852 * progress;
+
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{ transform: `scale(${outScale.toFixed(4)})` }}>
+        {outgoingNode}
+      </AbsoluteFill>
+
+      <AbsoluteFill
+        style={{
+          clipPath: isVertical
+            ? `inset(0 0 ${(100 - wipePct).toFixed(2)}% 0)`
+            : direction === 'rtl'
+              ? `inset(0 0 0 ${(100 - wipePct).toFixed(2)}%)`
+              : `inset(0 ${(100 - wipePct).toFixed(2)}% 0 0)`,
+        }}
+      >
+        <AbsoluteFill style={{ transform: `scale(${inScale.toFixed(4)})` }}>
+          {incomingNode}
+        </AbsoluteFill>
+      </AbsoluteFill>
+
+      {isVertical ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: 34,
+            right: 34,
+            top: `${ruleTopPx.toFixed(2)}px`,
+            height: 1.75,
+            backgroundColor: '#C5A059',
+            boxShadow: '0 0 20px rgba(197, 160, 89, 0.52)',
+            zIndex: 60,
+            pointerEvents: 'none',
+          }}
+        />
+      ) : (
+        <div
+          style={{
+            position: 'absolute',
+            top: 34,
+            bottom: 34,
+            ...(direction === 'rtl'
+              ? { right: `${wipePct.toFixed(2)}%` }
+              : { left: `${wipePct.toFixed(2)}%` }),
+            width: 1.75,
+            backgroundColor: shutterEdgeColor,
+            boxShadow: '0 0 20px rgba(10, 22, 40, 0.42)',
+            zIndex: 60,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+    </AbsoluteFill>
+  );
+};
+
+function defaultUpperMeltForChapter(kind: SignatureChapterSpec['kind']): number {
+  switch (kind) {
+    case 'hook-plate':
+      return 41;
+    case 'swiss-diagram':
+      return 48;
+    case 'protocol-plate':
+      return 48;
+    case 'closing-folio':
+      return 45;
+  }
+}
+
+/**
+ * Renders the outer `Signature Hybrid` print frame + single chapter surface with `SeamlessEditorialPlate`.
  */
 const SignatureChapterCanvas: React.FC<{
   chapter: SignatureChapterSpec;
@@ -1228,6 +2373,7 @@ const SignatureChapterCanvas: React.FC<{
   fps: number;
   brand: ResolvedMotionBrand;
   wordPhrases: SignatureCaptionPhrase[];
+  subBeatTimestampsSec?: number[];
   uid: string;
   isStaticCover?: boolean;
 }> = ({
@@ -1238,6 +2384,7 @@ const SignatureChapterCanvas: React.FC<{
   fps,
   brand,
   wordPhrases,
+  subBeatTimestampsSec,
   uid,
   isStaticCover = false,
 }) => {
@@ -1248,27 +2395,54 @@ const SignatureChapterCanvas: React.FC<{
 
   const startFrame = Math.round(chapter.startSec * fps);
   const endFrame = Math.max(startFrame + 30, Math.round(chapter.endSec * fps));
-  const localFrame = isStaticCover ? 45 : Math.max(0, globalFrame - startFrame);
+  const localFrame = isStaticCover ? 48 : Math.max(0, globalFrame - startFrame);
   const durationInFrames = Math.max(30, endFrame - startFrame);
 
-  const enterSpring = isStaticCover
-    ? 1
-    : spring({
-        frame: localFrame,
+  const activeTick = isStaticCover
+    ? chapter.tickIndex ?? 24
+    : resolveContinuous24Tick({
+        globalFrame,
+        totalFrames,
         fps,
-        config: INSTITUTIONAL_SPRING,
+        subBeatTimestampsSec,
       });
-
-  const computedTick =
-    chapter.tickIndex ??
-    Math.min(
-      24,
-      Math.max(1, Math.round(((globalFrame + 1) / Math.max(1, totalFrames)) * 24))
-    );
 
   const domain =
     chapter.handleOrUrl || brand.contact?.domain || `${brand.brandId}.com`;
   const phone = chapter.phoneOrSecondary || brand.contact?.whatsapp || '';
+
+  // Chapter 01 mid-hook mini-diagram progression
+  const miniCfg = chapter.miniDiagram;
+  const miniTriggerFrame = miniCfg
+    ? typeof miniCfg.revealAtSec === 'number'
+      ? Math.max(12, Math.round(miniCfg.revealAtSec * fps) - startFrame)
+      : Math.round(durationInFrames * (miniCfg.revealAtRatio ?? 0.37))
+    : durationInFrames + 999;
+  const miniVisible = !isStaticCover && Boolean(miniCfg) && localFrame >= miniTriggerFrame - 2;
+  const miniSpring = miniVisible
+    ? spring({
+        frame: Math.max(0, localFrame - miniTriggerFrame),
+        fps,
+        config: INSTITUTIONAL_SPRING,
+      })
+    : 0;
+  const miniDraw = miniVisible
+    ? interpolate(localFrame, [miniTriggerFrame + 2, miniTriggerFrame + 38], [0, 1], {
+        easing: SHUTTER_EASING,
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      })
+    : 0;
+  const hookHeaderTop =
+    chapter.kind === 'hook-plate' && miniCfg && !isStaticCover
+      ? interpolate(miniSpring, [0, 1], [216, 184])
+      : 192;
+
+  // Chapter 03 progressive 3-step trigger frames (spread across the full ~9-11s chapter)
+  const protocolTriggers =
+    chapter.kind === 'protocol-plate'
+      ? resolveChapterBeatFrames(chapter, startFrame, durationInFrames, fps, [0.05, 0.34, 0.64])
+      : [];
 
   return (
     <AbsoluteFill
@@ -1282,12 +2456,32 @@ const SignatureChapterCanvas: React.FC<{
         overflow: 'hidden',
       }}
     >
+      {/* Seamless Melted 9:16 Editorial Still-Life Plate across ALL 4 chapters (ZERO border boxes!) */}
+      {chapter.plate ? (
+        <SeamlessEditorialPlate
+          src={chapter.plate}
+          surface={chapter.surface}
+          globalFrame={globalFrame}
+          startFrame={startFrame}
+          endFrame={endFrame}
+          objectPosition={chapter.objectPosition || 'center 58%'}
+          panYOffset={chapter.panYOffset ?? 0}
+          upperMeltStopPct={
+            chapter.upperMeltStopPct ?? defaultUpperMeltForChapter(chapter.kind)
+          }
+          lowerSolidStopPct={chapter.lowerSolidStopPct ?? 13}
+          lowerFadeStopPct={chapter.lowerFadeStopPct ?? 26}
+          warmDuskGlow={chapter.warmDuskGlow ?? false}
+          staticStill={isStaticCover}
+        />
+      ) : null}
+
       {/* Perimeter-masked 32px architectural micro-dots (0% behind center copy) */}
       <svg
         viewBox="0 0 1080 1920"
         width={1080}
         height={1920}
-        style={{ position: 'absolute', inset: 0, zIndex: 4, pointerEvents: 'none' }}
+        style={{ position: 'absolute', inset: 0, zIndex: 10, pointerEvents: 'none' }}
         aria-hidden="true"
       >
         <defs>
@@ -1313,41 +2507,23 @@ const SignatureChapterCanvas: React.FC<{
         />
       </svg>
 
-      {/* Outer Printed Editorial Frame: inset 34px, 1px border, 26px 45° chamfered bottom-left corner */}
-      <svg
-        viewBox="0 0 1080 1920"
-        width={1080}
-        height={1920}
-        style={{ position: 'absolute', inset: 0, zIndex: 28, pointerEvents: 'none' }}
-        aria-hidden="true"
-      >
-        <path
-          d="M 34 34 H 1046 V 1886 H 60 L 34 1860 Z"
-          fill="none"
-          stroke={tokens.frameStroke}
-          strokeWidth={1.15}
-        />
-        {/* Right vertical spine tab (3.5px x 114px) */}
-        <rect x={1042.5} y={208} width={3.5} height={114} fill={tokens.spineTab} />
-      </svg>
-
-      {/* Upper-left Dynamic 24-Tick Calibration Arc */}
+      {/* Upper-left Dynamic 24-Tick Calibration Arc (continuous 01 / 24 -> 24 / 24) */}
       <div style={{ position: 'absolute', inset: 0, zIndex: 18, pointerEvents: 'none' }}>
-        <Calibration24TickArc
-          activeTick={isStaticCover ? 24 : computedTick}
+        <CalibrationArc24
+          activeTick={activeTick}
           surface={chapter.surface}
           latinFont={latinFont}
         />
       </div>
 
-      {/* Single Clean Masthead above 1px rule at top: 164px (ZERO duplicate brand text) */}
+      {/* Persistent Single Clean Masthead above 1px rule at top: 164px (ZERO duplicate brand text) */}
       <header
         dir={brand.direction}
         style={{
           position: 'absolute',
           top: 40,
-          left: 68,
-          right: 68,
+          left: 74,
+          right: 74,
           height: 124,
           display: 'flex',
           alignItems: 'center',
@@ -1359,55 +2535,34 @@ const SignatureChapterCanvas: React.FC<{
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          {chapter.kind === 'closing-folio' ? (
+          <img
+            src={tokens.logoUri}
+            alt={brand.officialName}
+            style={{
+              height: brand.logoIsFullLockup ? 98 : 54,
+              width: 'auto',
+              display: 'block',
+              objectFit: 'contain',
+            }}
+          />
+          {!brand.logoIsFullLockup ? (
             <span
               style={{
                 ...ARABIC_TYPOGRAPHY_LOCK,
                 fontFamily: headingFont,
-                fontSize: 22,
+                fontSize: 27,
                 fontWeight: 700,
-                color: tokens.brass,
+                color: tokens.ink,
               }}
             >
               <BidiText
-                text={chapter.eyebrow || chapter.runningHead}
+                text={brand.officialName}
                 direction={brand.direction}
                 latinFont={latinFont}
                 latinWeight={700}
               />
             </span>
-          ) : (
-            <>
-              <img
-                src={tokens.logoUri}
-                alt={brand.officialName}
-                style={{
-                  height: brand.logoIsFullLockup ? 100 : 54,
-                  width: 'auto',
-                  display: 'block',
-                  objectFit: 'contain',
-                }}
-              />
-              {!brand.logoIsFullLockup ? (
-                <span
-                  style={{
-                    ...ARABIC_TYPOGRAPHY_LOCK,
-                    fontFamily: headingFont,
-                    fontSize: 27,
-                    fontWeight: 700,
-                    color: tokens.ink,
-                  }}
-                >
-                  <BidiText
-                    text={brand.officialName}
-                    direction={brand.direction}
-                    latinFont={latinFont}
-                    latinWeight={700}
-                  />
-                </span>
-              ) : null}
-            </>
-          )}
+          ) : null}
         </div>
 
         <div
@@ -1443,105 +2598,58 @@ const SignatureChapterCanvas: React.FC<{
       </header>
 
       {/* ====================================================================
-       * CHAPTER BODY BY KIND
+       * CHAPTER BODY BY KIND (Centered Editorial Typography + Progressive Sub-Beats)
        * ==================================================================== */}
-      <AbsoluteFill style={{ zIndex: 14 }}>
+      <AbsoluteFill style={{ zIndex: 15 }}>
         {chapter.kind === 'hook-plate' ? (
           <>
-            {/* Upper Editorial Stage (top: 196..752px, clearing 24-Tick arc on left) */}
-            <div
-              dir={brand.direction}
-              style={{
-                position: 'absolute',
-                top: 198,
-                right: 68,
-                left: 174,
-                paddingInlineStart: 24,
-                borderInlineStart: `3px solid ${tokens.brass}`,
-                opacity: enterSpring,
-                transform: `translateY(${interpolate(enterSpring, [0, 1], [16, 0]).toFixed(2)}px)`,
-              }}
-            >
-              {chapter.eyebrow ? (
-                <div
-                  style={{
-                    ...ARABIC_TYPOGRAPHY_LOCK,
-                    fontSize: 24,
-                    fontWeight: 600,
-                    color: tokens.brass,
-                    marginBottom: 14,
-                  }}
-                >
-                  <BidiText
-                    text={chapter.eyebrow}
-                    direction={brand.direction}
-                    latinFont={latinFont}
-                    latinWeight={700}
-                  />
-                </div>
-              ) : null}
+            <CenteredEditorialHeader
+              eyebrow={chapter.eyebrow}
+              headline={chapter.headline}
+              highlightText={chapter.highlightText}
+              subheadline={miniVisible ? undefined : chapter.subheadline}
+              top={hookHeaderTop}
+              fontSize={chapter.headline.length > 52 ? 52 : 58}
+              localFrame={localFrame}
+              fps={fps}
+              surface={chapter.surface}
+              brand={brand}
+              headingFont={headingFont}
+              latinFont={latinFont}
+              staticStill={isStaticCover}
+            />
 
-              <h1
-                style={{
-                  ...ARABIC_TYPOGRAPHY_LOCK,
-                  fontFamily: headingFont,
-                  margin: 0,
-                  fontSize: chapter.headline.length > 62 ? 54 : 58,
-                  fontWeight: 700,
-                  lineHeight: 1.24,
-                  color: tokens.ink,
-                }}
-              >
-                {renderHeadlineWithHighlight({
-                  headline: chapter.headline,
-                  highlightText: chapter.highlightText,
-                  direction: brand.direction,
-                  inkColor: tokens.ink,
-                  accentColor: tokens.accent,
-                  latinFont,
-                })}
-              </h1>
+            {/* Sub-beat 03-04 — Progressive Mid-Screen Architectural Mini-Diagram */}
+            {miniCfg && miniVisible ? (
+              <HookMiniDiagramOverlay
+                config={miniCfg}
+                revealProgress={miniSpring}
+                drawProgress={miniDraw}
+                surface={chapter.surface}
+                brand={brand}
+                headingFont={headingFont}
+                latinFont={latinFont}
+              />
+            ) : null}
 
-              {chapter.subheadline ? (
-                <p
-                  style={{
-                    ...ARABIC_TYPOGRAPHY_LOCK,
-                    margin: '18px 0 0 0',
-                    fontSize: 28,
-                    fontWeight: 500,
-                    lineHeight: 1.48,
-                    color: tokens.muted,
-                  }}
-                >
-                  <BidiText
-                    text={chapter.subheadline}
-                    direction={brand.direction}
-                    latinFont={latinFont}
-                    latinWeight={700}
-                  />
-                </p>
-              ) : null}
-            </div>
-
-            {/* Optional 1px-Ruled Monocle Summary Strip */}
-            {chapter.monocleStrip && chapter.monocleStrip.length >= 2 ? (
+            {/* Cover-poster Monocle Summary Strip */}
+            {isStaticCover && chapter.monocleStrip && chapter.monocleStrip.length >= 2 ? (
               <div
                 dir={brand.direction}
                 style={{
                   position: 'absolute',
-                  top: 678,
-                  left: 68,
-                  right: 68,
-                  borderTop: `1px solid ${tokens.hairline}`,
-                  borderBottom: `1px solid ${tokens.hairline}`,
-                  padding: '15px 4px',
+                  top: 536,
+                  left: 74,
+                  right: 74,
+                  borderTop: `1.5px solid ${tokens.strongRule}`,
+                  borderBottom: `1.5px solid ${tokens.hairline}`,
+                  padding: '15px 6px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  fontSize: 23,
-                  fontWeight: 600,
+                  fontSize: 23.5,
+                  fontWeight: 700,
                   color: tokens.ink,
-                  opacity: enterSpring,
                 }}
               >
                 {chapter.monocleStrip.map((entry, idx) => (
@@ -1553,7 +2661,7 @@ const SignatureChapterCanvas: React.FC<{
                       style={{
                         color:
                           idx === (chapter.monocleStrip?.length ?? 0) - 1
-                            ? tokens.accent
+                            ? '#F5D78E'
                             : tokens.ink,
                       }}
                     >
@@ -1561,27 +2669,12 @@ const SignatureChapterCanvas: React.FC<{
                         text={entry}
                         direction={brand.direction}
                         latinFont={latinFont}
-                        latinWeight={700}
+                        latinWeight={800}
                       />
                     </span>
                   </React.Fragment>
                 ))}
               </div>
-            ) : null}
-
-            {/* Full-Width Un-Occluded Lower-Middle Editorial Plate (top: 786..1612px) */}
-            {chapter.plate ? (
-              <EditorialPrintPlate
-                src={chapter.plate}
-                top={786}
-                height={826}
-                globalFrame={globalFrame}
-                startFrame={startFrame}
-                endFrame={endFrame}
-                borderStroke={tokens.hairline}
-                objectPosition={chapter.objectPosition || 'center 58%'}
-                staticStill={isStaticCover}
-              />
             ) : null}
 
             {isStaticCover && chapter.authorityLine ? (
@@ -1590,10 +2683,10 @@ const SignatureChapterCanvas: React.FC<{
                 style={{
                   ...ARABIC_TYPOGRAPHY_LOCK,
                   position: 'absolute',
-                  left: 68,
-                  right: 68,
-                  bottom: 186,
-                  fontSize: 23,
+                  left: 74,
+                  right: 74,
+                  bottom: 204,
+                  fontSize: 24,
                   fontWeight: 600,
                   color: tokens.muted,
                   textAlign: 'center',
@@ -1612,63 +2705,25 @@ const SignatureChapterCanvas: React.FC<{
 
         {chapter.kind === 'swiss-diagram' ? (
           <>
-            <div
-              dir={brand.direction}
-              style={{
-                position: 'absolute',
-                top: 196,
-                right: 68,
-                left: 174,
-                paddingInlineStart: 22,
-                borderInlineStart: `3px solid ${tokens.spineTab}`,
-                opacity: enterSpring,
-                transform: `translateY(${interpolate(enterSpring, [0, 1], [14, 0]).toFixed(2)}px)`,
-              }}
-            >
-              {chapter.eyebrow ? (
-                <div
-                  style={{
-                    ...ARABIC_TYPOGRAPHY_LOCK,
-                    fontSize: 23,
-                    fontWeight: 700,
-                    color: tokens.brass,
-                    marginBottom: 10,
-                  }}
-                >
-                  <BidiText
-                    text={chapter.eyebrow}
-                    direction={brand.direction}
-                    latinFont={latinFont}
-                    latinWeight={700}
-                  />
-                </div>
-              ) : null}
-
-              <h2
-                style={{
-                  ...ARABIC_TYPOGRAPHY_LOCK,
-                  fontFamily: headingFont,
-                  margin: 0,
-                  fontSize: 50,
-                  fontWeight: 700,
-                  lineHeight: 1.24,
-                  color: tokens.ink,
-                }}
-              >
-                {renderHeadlineWithHighlight({
-                  headline: chapter.headline,
-                  highlightText: chapter.highlightText,
-                  direction: brand.direction,
-                  inkColor: tokens.ink,
-                  accentColor: tokens.accent,
-                  latinFont,
-                })}
-              </h2>
-            </div>
+            <CenteredEditorialHeader
+              eyebrow={chapter.eyebrow}
+              headline={chapter.headline}
+              highlightText={chapter.highlightText}
+              top={184}
+              fontSize={chapter.headline.length > 50 ? 48 : 52}
+              localFrame={localFrame}
+              fps={fps}
+              surface={chapter.surface}
+              brand={brand}
+              headingFont={headingFont}
+              latinFont={latinFont}
+            />
 
             {chapter.diagram?.kind === 'statutory-countdown' ? (
               <StatutoryCountdownDiagram
+                chapter={chapter}
                 config={chapter.diagram}
+                startFrame={startFrame}
                 localFrame={localFrame}
                 durationInFrames={durationInFrames}
                 fps={fps}
@@ -1680,7 +2735,9 @@ const SignatureChapterCanvas: React.FC<{
 
             {chapter.diagram?.kind === 'horizon-alignment' ? (
               <HorizonAlignmentDiagram
+                chapter={chapter}
                 config={chapter.diagram}
+                startFrame={startFrame}
                 localFrame={localFrame}
                 durationInFrames={durationInFrames}
                 fps={fps}
@@ -1694,291 +2751,169 @@ const SignatureChapterCanvas: React.FC<{
 
         {chapter.kind === 'protocol-plate' ? (
           <>
-            {/* Upper Rubric & Protocol Headline */}
-            <div
-              dir={brand.direction}
-              style={{
-                position: 'absolute',
-                top: 196,
-                right: 68,
-                left: 174,
-                paddingInlineStart: 22,
-                borderInlineStart: `3px solid ${tokens.brass}`,
-                opacity: enterSpring,
-              }}
-            >
-              {chapter.eyebrow ? (
-                <div
-                  style={{
-                    ...ARABIC_TYPOGRAPHY_LOCK,
-                    fontSize: 22,
-                    fontWeight: 600,
-                    color: tokens.brass,
-                    marginBottom: 8,
-                  }}
-                >
-                  <BidiText
-                    text={chapter.eyebrow}
-                    direction={brand.direction}
-                    latinFont={latinFont}
-                    latinWeight={700}
-                  />
-                </div>
-              ) : null}
-              <h2
-                style={{
-                  ...ARABIC_TYPOGRAPHY_LOCK,
-                  fontFamily: headingFont,
-                  margin: 0,
-                  fontSize: 48,
-                  fontWeight: 700,
-                  lineHeight: 1.24,
-                  color: tokens.ink,
-                }}
-              >
-                {renderHeadlineWithHighlight({
-                  headline: chapter.headline,
-                  highlightText: chapter.highlightText,
-                  direction: brand.direction,
-                  inkColor: tokens.ink,
-                  accentColor: tokens.accent,
-                  latinFont,
-                })}
-              </h2>
-            </div>
+            <CenteredEditorialHeader
+              eyebrow={chapter.eyebrow}
+              headline={chapter.headline}
+              highlightText={chapter.highlightText}
+              top={184}
+              fontSize={chapter.headline.length > 50 ? 48 : 52}
+              localFrame={localFrame}
+              fps={fps}
+              surface={chapter.surface}
+              brand={brand}
+              headingFont={headingFont}
+              latinFont={latinFont}
+            />
 
-            {/* Unboxed Sequential 1px-Hairline Executive Protocol Rows (top: 392..834px) */}
+            {/* Progressive One-by-One 1.5px-Hairline Executive Protocol (`top: 386..824px`, above dark plate) */}
             <div
               dir={brand.direction}
               style={{
                 position: 'absolute',
-                top: 392,
-                left: 68,
-                right: 68,
-                borderTop: `1px solid ${tokens.hairline}`,
+                top: 388,
+                left: 74,
+                right: 74,
                 display: 'flex',
                 flexDirection: 'column',
               }}
             >
               {(chapter.protocolItems ?? []).slice(0, 3).map((row, rIdx) => {
+                const trigF = protocolTriggers[rIdx] ?? rIdx * 90;
+                const nextTrigF = protocolTriggers[rIdx + 1] ?? durationInFrames + 60;
+                const isVisible = localFrame >= trigF - 2;
+                if (!isVisible) return null;
+
                 const rowP = spring({
-                  frame: Math.max(0, localFrame - (10 + rIdx * 16)),
+                  frame: Math.max(0, localFrame - trigF),
                   fps,
                   config: INSTITUTIONAL_SPRING,
                 });
+                const ruleDraw = interpolate(localFrame, [trigF, trigF + 20], [0, 1], {
+                  easing: SHUTTER_EASING,
+                  extrapolateLeft: 'clamp',
+                  extrapolateRight: 'clamp',
+                });
+                const isCurrentActive = localFrame >= trigF && localFrame < nextTrigF;
                 const isCheck = row.verdict === 'check';
+                const numColor = isCurrentActive ? '#F5D78E' : tokens.brass;
+
                 return (
                   <div
                     key={rIdx}
                     style={{
-                      borderBottom: `1px solid ${tokens.hairline}`,
-                      padding: '24px 6px',
-                      display: 'grid',
-                      gridTemplateColumns: '52px 34px 1fr',
-                      alignItems: 'center',
-                      columnGap: 16,
+                      position: 'relative',
+                      padding: '20px 6px',
+                      borderTop: rIdx === 0 ? `1.5px solid ${tokens.strongRule}` : undefined,
                       opacity: rowP,
                       transform: `translateY(${interpolate(rowP, [0, 1], [14, 0]).toFixed(2)}px)`,
                     }}
                   >
-                    <span
+                    <div
                       style={{
-                        fontFamily: latinFont,
-                        fontSize: 22,
-                        fontWeight: 800,
-                        color: tokens.brass,
-                        direction: 'ltr',
-                        fontVariantNumeric: 'lining-nums tabular-nums',
+                        display: 'grid',
+                        gridTemplateColumns: '52px 32px 1fr',
+                        alignItems: 'center',
+                        columnGap: 16,
                       }}
                     >
-                      {String(rIdx + 1).padStart(2, '0')}
-                    </span>
+                      <span
+                        style={{
+                          fontFamily: latinFont,
+                          fontSize: 24,
+                          fontWeight: 800,
+                          color: numColor,
+                          direction: 'ltr',
+                          fontVariantNumeric: 'lining-nums tabular-nums',
+                        }}
+                      >
+                        {String(rIdx + 1).padStart(2, '0')}
+                      </span>
 
-                    {isCheck ? (
-                      <IconHairlineCheck color={tokens.accent} size={26} />
-                    ) : (
-                      <IconHairlineCross color="#F87171" size={24} />
-                    )}
+                      {isCheck ? (
+                        <IconHairlineCheck
+                          color={isCurrentActive ? '#F5D78E' : '#C5A059'}
+                          size={25}
+                        />
+                      ) : (
+                        <IconHairlineCross color="#F87171" size={23} />
+                      )}
 
-                    <span
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <span
+                          style={{
+                            ...ARABIC_TYPOGRAPHY_LOCK,
+                            fontSize: 28.5,
+                            fontWeight: 700,
+                            lineHeight: 1.34,
+                            color: isCheck ? tokens.ink : tokens.muted,
+                          }}
+                        >
+                          <BidiText
+                            text={row.text}
+                            direction={brand.direction}
+                            latinFont={latinFont}
+                            latinWeight={800}
+                            latinColor={isCurrentActive ? '#F5D78E' : tokens.ink}
+                          />
+                        </span>
+                        {row.detail ? (
+                          <span
+                            style={{
+                              ...ARABIC_TYPOGRAPHY_LOCK,
+                              fontSize: 22,
+                              fontWeight: 500,
+                              lineHeight: 1.38,
+                              color: tokens.muted,
+                            }}
+                          >
+                            <BidiText
+                              text={row.detail}
+                              direction={brand.direction}
+                              latinFont={latinFont}
+                              latinWeight={700}
+                            />
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {/* Animated RTL bottom hairline rule */}
+                    <div
                       style={{
-                        ...ARABIC_TYPOGRAPHY_LOCK,
-                        fontSize: 30,
-                        fontWeight: 600,
-                        lineHeight: 1.38,
-                        color: isCheck ? tokens.ink : tokens.muted,
+                        position: 'absolute',
+                        bottom: 0,
+                        right: 0,
+                        height: 1.2,
+                        width: `${(ruleDraw * 100).toFixed(1)}%`,
+                        backgroundColor: isCurrentActive ? tokens.strongRule : tokens.hairline,
                       }}
-                    >
-                      <BidiText
-                        text={row.text}
-                        direction={brand.direction}
-                        latinFont={latinFont}
-                        latinWeight={700}
-                      />
-                    </span>
+                    />
                   </div>
                 );
               })}
             </div>
-
-            {/* Second Distinct Lower Architectural Plate (top: 766..1612px) */}
-            {chapter.plate ? (
-              <EditorialPrintPlate
-                src={chapter.plate}
-                top={766}
-                height={846}
-                globalFrame={globalFrame}
-                startFrame={startFrame}
-                endFrame={endFrame}
-                borderStroke={tokens.hairline}
-                objectPosition={chapter.objectPosition || 'center 58%'}
-              />
-            ) : null}
           </>
         ) : null}
 
         {chapter.kind === 'closing-folio' ? (
-          <div
-            dir={brand.direction}
-            style={{
-              position: 'absolute',
-              top: 300,
-              left: 84,
-              right: 84,
-              bottom: 270,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              textAlign: 'center',
-              gap: 38,
-              opacity: enterSpring,
-              transform: `translateY(${interpolate(enterSpring, [0, 1], [18, 0]).toFixed(2)}px)`,
-            }}
-          >
-            {/* Single Clean SVG Lockup ONLY — ZERO duplicate plain-text brand/division echo */}
-            <img
-              src={tokens.logoUri}
-              alt={brand.officialName}
-              style={{
-                height: brand.logoIsFullLockup ? 162 : 104,
-                width: 'auto',
-                display: 'block',
-                objectFit: 'contain',
-              }}
-            />
-
-            {/* Crisp 1px Antique-Brass Architectural Rule with Central Registration Diamond */}
-            <svg width={220} height={16} viewBox="0 0 220 16" fill="none" aria-hidden="true">
-              <line x1="0" y1="8" x2="96" y2="8" stroke={tokens.brass} strokeWidth="1.2" />
-              <path d="M 110 2 L 116 8 L 110 14 L 104 8 Z" stroke={tokens.brass} strokeWidth="1.3" />
-              <line x1="124" y1="8" x2="220" y2="8" stroke={tokens.brass} strokeWidth="1.2" />
-            </svg>
-
-            <h2
-              style={{
-                ...ARABIC_TYPOGRAPHY_LOCK,
-                fontFamily: headingFont,
-                margin: 0,
-                maxWidth: 840,
-                fontSize: 52,
-                fontWeight: 700,
-                lineHeight: 1.32,
-                color: tokens.ink,
-              }}
-            >
-              {renderHeadlineWithHighlight({
-                headline: chapter.headline,
-                highlightText: chapter.highlightText,
-                direction: brand.direction,
-                inkColor: tokens.ink,
-                accentColor: tokens.accent,
-                latinFont,
-              })}
-            </h2>
-
-            {chapter.authorityLine || chapter.subheadline ? (
-              <div
-                style={{
-                  ...ARABIC_TYPOGRAPHY_LOCK,
-                  fontSize: 30,
-                  fontWeight: 600,
-                  color: tokens.accent,
-                  lineHeight: 1.45,
-                }}
-              >
-                <BidiText
-                  text={chapter.authorityLine || chapter.subheadline || ''}
-                  direction={brand.direction}
-                  latinFont={latinFont}
-                  latinWeight={700}
-                />
-              </div>
-            ) : null}
-
-            {/* Unboxed 1px-Ruled Print Contact Specimen Row in Plus Jakarta Sans (clean oval zeros) */}
-            <div
-              dir="ltr"
-              style={{
-                marginTop: 14,
-                width: '100%',
-                maxWidth: 780,
-                borderTop: `1.5px solid ${tokens.ink}`,
-                borderBottom: `1.5px solid ${tokens.ink}`,
-                padding: '24px 12px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 28,
-                direction: 'ltr',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <IconMeridianGlobeHairline color={tokens.brass} size={22} />
-                <bdi
-                  dir="ltr"
-                  style={{
-                    fontFamily: latinFont,
-                    fontSize: 28,
-                    fontWeight: 800,
-                    color: tokens.ink,
-                    letterSpacing: '0px',
-                    fontVariantNumeric: 'lining-nums tabular-nums',
-                  }}
-                >
-                  {domain}
-                </bdi>
-              </div>
-
-              {phone ? (
-                <>
-                  <span style={{ color: tokens.brass, fontSize: 22 }}>•</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <IconWhatsappHairline color={tokens.accent} size={22} />
-                    <bdi
-                      dir="ltr"
-                      style={{
-                        fontFamily: latinFont,
-                        fontSize: 28,
-                        fontWeight: 800,
-                        color: tokens.ink,
-                        letterSpacing: '0px',
-                        fontVariantNumeric: 'lining-nums tabular-nums',
-                      }}
-                    >
-                      {phone}
-                    </bdi>
-                  </div>
-                </>
-              ) : null}
-            </div>
-          </div>
+          <ClimaxClosingChapter
+            chapter={chapter}
+            startFrame={startFrame}
+            localFrame={localFrame}
+            durationInFrames={durationInFrames}
+            fps={fps}
+            brand={brand}
+            headingFont={headingFont}
+            latinFont={latinFont}
+            domain={domain}
+            phone={phone}
+          />
         ) : null}
       </AbsoluteFill>
 
-      {/* Single-Line Word-Synced Captions at bottom: 226px (omitted on closing-folio to prevent authority echo) */}
-      {!isStaticCover && chapter.kind !== 'closing-folio' && wordPhrases.length > 0 ? (
-        <WordSyncedCaptionStrip
+      {/* Single-Line Word-Synced Highlighted Captions at bottom: 226px across ALL 4 chapters */}
+      {!isStaticCover && wordPhrases.length > 0 ? (
+        <HighlightedCaptionOverlay
           globalFrame={globalFrame}
           fps={fps}
           surface={chapter.surface}
@@ -1989,15 +2924,15 @@ const SignatureChapterCanvas: React.FC<{
         />
       ) : null}
 
-      {/* Quiet Print Footer at bottom: 132px */}
+      {/* Persistent Quiet Print Footer at bottom: 132px */}
       <footer
         dir={brand.direction}
         style={{
           position: 'absolute',
-          left: 68,
-          right: 68,
+          left: 74,
+          right: 74,
           bottom: 132,
-          paddingTop: 16,
+          paddingTop: 18,
           borderTop: `1px solid ${tokens.ruleStroke}`,
           display: 'flex',
           alignItems: 'center',
@@ -2006,72 +2941,57 @@ const SignatureChapterCanvas: React.FC<{
           pointerEvents: 'none',
         }}
       >
-        {chapter.kind === 'closing-folio' ? (
-          <div
-            style={{
-              ...ARABIC_TYPOGRAPHY_LOCK,
-              fontSize: 19,
-              fontWeight: 600,
-              color: tokens.muted,
-            }}
-          >
-            <BidiText
-              text={chapter.subheadline || chapter.runningHead}
-              direction={brand.direction}
-              latinFont={latinFont}
-              latinWeight={700}
-            />
-          </div>
-        ) : (
-          <div
-            dir="ltr"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 14,
-              color: tokens.ink,
-              fontSize: 20,
-              fontWeight: 700,
-              direction: 'ltr',
-            }}
-          >
-            {phone ? (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <IconWhatsappHairline
-                    color={tokens.isPaper ? tokens.accent : '#F5D78E'}
-                    size={18}
-                  />
-                  <bdi
-                    dir="ltr"
-                    style={{
-                      fontFamily: latinFont,
-                      fontWeight: 700,
-                      fontVariantNumeric: 'lining-nums tabular-nums',
-                    }}
-                  >
-                    {phone}
-                  </bdi>
-                </div>
-                <span style={{ color: tokens.brass, fontSize: 18 }}>•</span>
-              </>
-            ) : null}
+        <div
+          dir="ltr"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            color: tokens.ink,
+            fontSize: 20.5,
+            fontWeight: 700,
+            direction: 'ltr',
+          }}
+        >
+          {phone ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <IconWhatsappHairline
+                  color={tokens.isPaper ? tokens.accent : '#F5D78E'}
+                  size={19}
+                />
+                <bdi
+                  dir="ltr"
+                  style={{
+                    fontFamily: latinFont,
+                    fontWeight: 700,
+                    fontVariantNumeric: 'lining-nums tabular-nums',
+                  }}
+                >
+                  {phone}
+                </bdi>
+              </div>
+              <span style={{ color: tokens.brass, fontSize: 18 }}>•</span>
+            </>
+          ) : null}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <IconMeridianGlobeHairline color={tokens.brass} size={18} />
-              <bdi
-                dir="ltr"
-                style={{
-                  fontFamily: latinFont,
-                  fontWeight: 700,
-                  fontVariantNumeric: 'lining-nums tabular-nums',
-                }}
-              >
-                {domain}
-              </bdi>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <IconMeridianGlobeHairline
+              color={tokens.isPaper ? tokens.brass : '#F5D78E'}
+              size={19}
+            />
+            <bdi
+              dir="ltr"
+              style={{
+                fontFamily: latinFont,
+                fontWeight: 700,
+                fontVariantNumeric: 'lining-nums tabular-nums',
+              }}
+            >
+              {domain}
+            </bdi>
           </div>
-        )}
+        </div>
 
         <FolioPointerBadge
           chapterNo={chapter.chapterNumber}
@@ -2080,12 +3000,67 @@ const SignatureChapterCanvas: React.FC<{
           latinFont={latinFont}
         />
       </footer>
+
+      {/* Outer Printed Editorial Frame: inset 34px, 1px border, 26px 45° chamfered bottom-left corner */}
+      <svg
+        viewBox="0 0 1080 1920"
+        width={1080}
+        height={1920}
+        style={{ position: 'absolute', inset: 0, zIndex: 28, pointerEvents: 'none' }}
+        aria-hidden="true"
+      >
+        <path
+          d="M 34 34 H 1046 V 1886 H 60 L 34 1860 Z"
+          fill="none"
+          stroke={tokens.frameStroke}
+          strokeWidth={1.1}
+        />
+        <rect x={1044.25} y={232} width={3.5} height={114} rx={1} fill={tokens.spineTab} />
+      </svg>
+
+      {/* Subtle 2.4% tactile cotton/slate print grain */}
+      <svg
+        viewBox="0 0 1080 1920"
+        width={1080}
+        height={1920}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          opacity: 0.024,
+          mixBlendMode: tokens.isPaper ? 'multiply' : 'overlay',
+          pointerEvents: 'none',
+          zIndex: 29,
+        }}
+        aria-hidden="true"
+      >
+        <defs>
+          <filter id={`sig_grain_f_${uid}`} x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.78"
+              numOctaves={2}
+              stitchTiles="stitch"
+            />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+          <pattern
+            id={`sig_grain_p_${uid}`}
+            width="180"
+            height="180"
+            patternUnits="userSpaceOnUse"
+          >
+            <rect width="180" height="180" filter={`url(#sig_grain_f_${uid})`} />
+          </pattern>
+        </defs>
+        <rect width="1080" height="1920" fill={`url(#sig_grain_p_${uid})`} />
+      </svg>
     </AbsoluteFill>
   );
 };
 
 /**
- * Built-in Tactile Desk Foley Bed (`-19dB` relative to -3dBFS peak cues in `.cache/media/sfx/`).
+ * Built-in Tactile Desk Foley Bed (`-19dB` relative to -3dBFS peak cues in `.cache/media/sfx/`),
+ * precisely synced to chapter curtain wipes and every progressive sub-beat reveal.
  */
 const SignatureTactileFoleyLayer: React.FC<{
   chapters: SignatureChapterSpec[];
@@ -2105,15 +3080,46 @@ const SignatureTactileFoleyLayer: React.FC<{
     if (idx > 0) {
       pageTurnFrames.push(Math.max(0, startF - Math.floor(SHUTTER_WIPE_FRAMES / 2)));
     }
-    if (ch.kind === 'swiss-diagram') {
-      tickFrames.push(startF + Math.round(spanF * 0.2));
-      tickFrames.push(startF + Math.round(spanF * 0.42));
-      sealFrames.push(startF + Math.round(spanF * 0.64));
+    if (ch.kind === 'hook-plate' && ch.miniDiagram) {
+      const miniF =
+        typeof ch.miniDiagram.revealAtSec === 'number'
+          ? Math.round(ch.miniDiagram.revealAtSec * fps)
+          : startF + Math.round(spanF * (ch.miniDiagram.revealAtRatio ?? 0.37));
+      tickFrames.push(miniF);
+    } else if (ch.kind === 'swiss-diagram') {
+      const [b1, b2, b3, b4] = resolveChapterBeatFrames(
+        ch,
+        startF,
+        spanF,
+        fps,
+        [0.03, 0.25, 0.53, 0.75]
+      );
+      tickFrames.push(startF + b1);
+      tickFrames.push(startF + b2);
+      sealFrames.push(startF + b3);
+      sealFrames.push(startF + b4);
     } else if (ch.kind === 'protocol-plate') {
-      tickFrames.push(startF + 14);
-      tickFrames.push(startF + 32);
+      const [p1, p2, p3] = resolveChapterBeatFrames(
+        ch,
+        startF,
+        spanF,
+        fps,
+        [0.05, 0.34, 0.64]
+      );
+      tickFrames.push(startF + p1);
+      tickFrames.push(startF + p2);
+      sealFrames.push(startF + p3);
     } else if (ch.kind === 'closing-folio') {
-      sealFrames.push(startF + 14);
+      const [c1, c2, c3] = resolveChapterBeatFrames(
+        ch,
+        startF,
+        spanF,
+        fps,
+        [0.02, 0.31, 0.57]
+      );
+      sealFrames.push(startF + c1 + 10);
+      tickFrames.push(startF + c2);
+      sealFrames.push(startF + c3);
     }
   });
 
@@ -2127,17 +3133,17 @@ const SignatureTactileFoleyLayer: React.FC<{
   return (
     <>
       {clampValid(pageTurnFrames).map((fromF) => (
-        <Sequence key={`pt-${fromF}`} from={fromF} durationInFrames={18}>
+        <Sequence key={`pt-${fromF}`} from={fromF} durationInFrames={20}>
           <Audio src={staticFile('sfx/cotton_page_turn.wav')} volume={pageVol} />
         </Sequence>
       ))}
       {clampValid(tickFrames).map((fromF) => (
-        <Sequence key={`tk-${fromF}`} from={fromF} durationInFrames={10}>
+        <Sequence key={`tk-${fromF}`} from={fromF} durationInFrames={12}>
           <Audio src={staticFile('sfx/swiss_escapement_tick.wav')} volume={tickVol} />
         </Sequence>
       ))}
       {clampValid(sealFrames).map((fromF) => (
-        <Sequence key={`sl-${fromF}`} from={fromF} durationInFrames={24}>
+        <Sequence key={`sl-${fromF}`} from={fromF} durationInFrames={26}>
           <Audio src={staticFile('sfx/brass_legal_seal.wav')} volume={sealVol} />
         </Sequence>
       ))}
@@ -2146,8 +3152,9 @@ const SignatureTactileFoleyLayer: React.FC<{
 };
 
 /**
- * Token-driven `SignatureHybridReelStage` (`1080x1920 @ 60fps`).
- * Alternates `#0A1628` Dark Sovereign Ink and `#F3EFE6` Warm Cotton Paper via `10-frame` horizontal shutter wipes.
+ * Token-driven Golden-Benchmark `SignatureHybridReelStage` (`1080x1920 @ 60fps`).
+ * Mounts 4 seamless gradient-melted `9:16` plates across all 4 alternating `#0A1628` / `#F3EFE6` chapters,
+ * drives continuous `01/24..24/24` sub-beat choreography, and transitions via physical curtain shutter wipes.
  */
 export const SignatureHybridReelStage: React.FC<{
   scene: SignatureHybridReelSceneData;
@@ -2155,7 +3162,14 @@ export const SignatureHybridReelStage: React.FC<{
 }> = ({ scene, brand }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  const chapters = scene.chapters ?? [];
+  const rawChapters = scene.chapters ?? [];
+  const sharedHandle = rawChapters.find((c) => c.handleOrUrl)?.handleOrUrl;
+  const sharedPhone = rawChapters.find((c) => c.phoneOrSecondary)?.phoneOrSecondary;
+  const chapters = rawChapters.map((c) => ({
+    ...c,
+    handleOrUrl: c.handleOrUrl || sharedHandle,
+    phoneOrSecondary: c.phoneOrSecondary || sharedPhone,
+  }));
   const totalChaptersLabel =
     scene.totalChaptersLabel || `/ ${String(Math.max(1, chapters.length)).padStart(2, '0')}`;
   const phrases = scene.wordPhrases ?? [];
@@ -2174,7 +3188,6 @@ export const SignatureHybridReelStage: React.FC<{
     />
   ) : null;
 
-  // Check if current frame sits inside a 10-frame chapter transition window
   for (let i = 1; i < chapters.length; i++) {
     const incoming = chapters[i];
     const outgoing = chapters[i - 1];
@@ -2189,59 +3202,30 @@ export const SignatureHybridReelStage: React.FC<{
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       });
+      const incomingTokens = resolveSurfaceTokens(brand, incoming.surface);
 
-      if (incoming.transition === 'optical-defocus') {
-        const active = t < 0.5 ? outgoing : incoming;
-        const blurPx = t < 0.5 ? interpolate(t, [0, 0.5], [0, 9]) : interpolate(t, [0.5, 1], [9, 0]);
-        return (
-          <AbsoluteFill>
-            {foleyLayer}
-            <AbsoluteFill style={{ filter: `blur(${blurPx.toFixed(2)}px)` }}>
+      return (
+        <AbsoluteFill>
+          {foleyLayer}
+          <CurtainShutterWipe
+            mode={incoming.transition || 'shutter'}
+            progress={t}
+            direction={brand.direction}
+            shutterEdgeColor={incomingTokens.shutterEdge}
+            outgoingNode={
               <SignatureChapterCanvas
-                chapter={active}
+                chapter={outgoing}
                 totalChaptersLabel={totalChaptersLabel}
                 globalFrame={frame}
                 totalFrames={durationInFrames}
                 fps={fps}
                 brand={brand}
                 wordPhrases={phrases}
-                uid={`${scene.id}_${active.id}`}
+                subBeatTimestampsSec={scene.subBeatTimestampsSec}
+                uid={`${scene.id}_${outgoing.id}`}
               />
-            </AbsoluteFill>
-          </AbsoluteFill>
-        );
-      }
-
-      const wipePct = t * 100;
-      const incomingTokens = resolveSurfaceTokens(brand, incoming.surface);
-      const outScale = interpolate(t, [0, 1], [1, 1.022]);
-      const inScale = interpolate(t, [0, 1], [1.022, 1]);
-
-      return (
-        <AbsoluteFill>
-          {foleyLayer}
-          <AbsoluteFill style={{ transform: `scale(${outScale.toFixed(4)})` }}>
-            <SignatureChapterCanvas
-              chapter={outgoing}
-              totalChaptersLabel={totalChaptersLabel}
-              globalFrame={frame}
-              totalFrames={durationInFrames}
-              fps={fps}
-              brand={brand}
-              wordPhrases={phrases}
-              uid={`${scene.id}_${outgoing.id}`}
-            />
-          </AbsoluteFill>
-
-          <AbsoluteFill
-            style={{
-              clipPath:
-                brand.direction === 'rtl'
-                  ? `inset(0 0 0 ${(100 - wipePct).toFixed(2)}%)`
-                  : `inset(0 ${(100 - wipePct).toFixed(2)}% 0 0)`,
-            }}
-          >
-            <AbsoluteFill style={{ transform: `scale(${inScale.toFixed(4)})` }}>
+            }
+            incomingNode={
               <SignatureChapterCanvas
                 chapter={incoming}
                 totalChaptersLabel={totalChaptersLabel}
@@ -2250,26 +3234,10 @@ export const SignatureHybridReelStage: React.FC<{
                 fps={fps}
                 brand={brand}
                 wordPhrases={phrases}
+                subBeatTimestampsSec={scene.subBeatTimestampsSec}
                 uid={`${scene.id}_${incoming.id}`}
               />
-            </AbsoluteFill>
-          </AbsoluteFill>
-
-          {/* 2.5px Brass / Sapphire Architectural Shutter Edge */}
-          <div
-            style={{
-              position: 'absolute',
-              top: 34,
-              bottom: 34,
-              ...(brand.direction === 'rtl'
-                ? { right: `${wipePct.toFixed(2)}%` }
-                : { left: `${wipePct.toFixed(2)}%` }),
-              width: 2.5,
-              backgroundColor: incomingTokens.shutterEdge,
-              boxShadow: '0 0 20px rgba(10, 22, 40, 0.42)',
-              zIndex: 60,
-              pointerEvents: 'none',
-            }}
+            }
           />
         </AbsoluteFill>
       );
@@ -2295,6 +3263,7 @@ export const SignatureHybridReelStage: React.FC<{
         fps={fps}
         brand={brand}
         wordPhrases={phrases}
+        subBeatTimestampsSec={scene.subBeatTimestampsSec}
         uid={`${scene.id}_${activeChapter.id}`}
       />
     </AbsoluteFill>
@@ -2302,7 +3271,7 @@ export const SignatureHybridReelStage: React.FC<{
 };
 
 /**
- * Built-in `9:16` Editorial Cover Poster (`1080x1920`) matching `SignatureHybridReelStage`.
+ * Built-in `9:16` Editorial Cover Poster (`1080x1920`) matching Golden-Benchmark `SignatureHybridReelStage`.
  */
 export const SignatureCoverPoster: React.FC<{
   scene: SignatureCoverSceneData;
@@ -2323,6 +3292,11 @@ export const SignatureCoverPoster: React.FC<{
     monocleStrip: scene.monocleStrip,
     plate: scene.plate,
     objectPosition: scene.objectPosition || 'center 58%',
+    panYOffset: scene.panYOffset,
+    upperMeltStopPct: scene.upperMeltStopPct ?? 39,
+    lowerSolidStopPct: scene.lowerSolidStopPct ?? 14,
+    lowerFadeStopPct: scene.lowerFadeStopPct ?? 27,
+    warmDuskGlow: scene.warmDuskGlow,
     authorityLine: scene.authorityLine,
     handleOrUrl: scene.handleOrUrl,
     phoneOrSecondary: scene.phoneOrSecondary,

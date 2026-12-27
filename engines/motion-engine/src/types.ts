@@ -278,11 +278,26 @@ export type SignatureSwissDiagramConfig =
   | StatutoryCountdownDiagramConfig
   | HorizonAlignmentDiagramConfig;
 
+export interface SignatureHookMiniDiagramConfig {
+  kind: 'state-bridge' | 'threshold-cap';
+  revealAtSec?: number;
+  revealAtRatio?: number;
+  originLabel: string;
+  midLabel: string;
+  terminalLabel: string;
+  datumTag?: string;
+  caption?: string;
+}
+
 export interface SignatureProtocolRow {
   text: string;
+  detail?: string;
   verdict: 'check' | 'cross';
   tag?: string;
 }
+
+export type SignatureCurtainTransition = 'shutter' | 'curtain-vertical' | 'optical-defocus';
+export type SignatureLegalEmblem = 'caliper-seal' | 'sovereign-shield';
 
 export interface SignatureChapterSpec {
   id: string;
@@ -293,7 +308,7 @@ export interface SignatureChapterSpec {
   endSec: number;
   tickIndex?: number;
   runningHead: string;
-  transition?: 'shutter' | 'optical-defocus';
+  transition?: SignatureCurtainTransition;
   eyebrow?: string;
   headline: string;
   highlightText?: string;
@@ -301,8 +316,17 @@ export interface SignatureChapterSpec {
   monocleStrip?: string[];
   plate?: string;
   objectPosition?: string;
+  panYOffset?: number;
+  upperMeltStopPct?: number;
+  lowerSolidStopPct?: number;
+  lowerFadeStopPct?: number;
+  warmDuskGlow?: boolean;
+  miniDiagram?: SignatureHookMiniDiagramConfig;
+  beatTimesSec?: number[];
   diagram?: SignatureSwissDiagramConfig;
   protocolItems?: SignatureProtocolRow[];
+  legalEmblem?: SignatureLegalEmblem;
+  ctaPrompt?: string;
   authorityLine?: string;
   handleOrUrl?: string;
   phoneOrSecondary?: string;
@@ -313,6 +337,7 @@ export interface SignatureHybridReelSceneData extends BaseScene {
   reelCode?: string;
   totalChaptersLabel?: string;
   qaCheckpoints?: CustomSceneQaCheckpoint[];
+  subBeatTimestampsSec?: number[];
   chapters: SignatureChapterSpec[];
   wordPhrases?: SignatureCaptionPhrase[];
   foley?: {
@@ -333,6 +358,11 @@ export interface SignatureCoverSceneData extends BaseScene {
   monocleStrip?: string[];
   plate: string;
   objectPosition?: string;
+  panYOffset?: number;
+  upperMeltStopPct?: number;
+  lowerSolidStopPct?: number;
+  lowerFadeStopPct?: number;
+  warmDuskGlow?: boolean;
   authorityLine?: string;
   handleOrUrl?: string;
   phoneOrSecondary?: string;
