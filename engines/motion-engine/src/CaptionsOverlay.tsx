@@ -1,7 +1,7 @@
 import React from 'react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { buildFontStack, scriptForLocale } from '@studio-os/shared-fonts';
-import { BidiText, type MotionTheme } from './text-helpers.js';
+import { ARABIC_TYPOGRAPHY_LOCK, BidiText, type MotionTheme } from './text-helpers.js';
 import type { CaptionCue, Direction, ResolvedMotionBrand } from './types.js';
 
 function renderHighlightedCaption(
@@ -26,7 +26,7 @@ function renderHighlightedCaption(
   return (
     <>
       {before ? <BidiText text={before} direction={direction} /> : null}
-      <span style={{ color: accentColor, fontWeight: 800 }}>
+      <span style={{ color: accentColor, fontWeight: 700 }}>
         <BidiText text={match} direction={direction} />
       </span>
       {after ? <BidiText text={after} direction={direction} /> : null}
@@ -72,9 +72,9 @@ export const CaptionsOverlay: React.FC<{
       dir={brand.direction}
       style={{
         position: 'absolute',
-        bottom: 218,
-        left: 84,
-        right: 84,
+        bottom: 226,
+        left: 68,
+        right: 68,
         zIndex: 15,
         display: 'flex',
         justifyContent: 'center',
@@ -84,28 +84,23 @@ export const CaptionsOverlay: React.FC<{
       <div
         style={{
           maxWidth: '100%',
-          padding: '16px 30px',
-          borderRadius: 20,
-          backgroundColor: 'rgba(11, 15, 25, 0.9)',
-          border: `1.5px solid ${theme.border}`,
-          borderInlineStart: `5px solid ${theme.accent}`,
-          boxShadow: '0 14px 36px rgba(0, 0, 0, 0.38)',
+          padding: '12px 24px',
+          borderTop: `1px solid ${theme.border}`,
+          borderBottom: `1px solid ${theme.border}`,
+          backgroundColor: 'rgba(10, 22, 40, 0.86)',
           opacity: interpolate(enter, [0, 1], [0, 1]),
-          transform: `translateY(${interpolate(enter, [0, 1], [14, 0])}px) scale(${interpolate(
-            enter,
-            [0, 1],
-            [0.97, 1]
-          )})`,
+          transform: `translateY(${interpolate(enter, [0, 1], [12, 0])}px)`,
           textAlign: 'center',
         }}
       >
         <span
           style={{
+            ...(script === 'arabic' ? ARABIC_TYPOGRAPHY_LOCK : {}),
             fontFamily: headingFont,
-            fontSize: 32,
-            fontWeight: 700,
+            fontSize: 30,
+            fontWeight: 600,
             lineHeight: 1.4,
-            color: '#F9FAFB',
+            color: '#F8FAFC',
             letterSpacing,
           }}
         >

@@ -167,3 +167,9 @@ export {
   type DualCardStageSurface,
 } from './DualCardBeforeAfterStage.js';
 
+export {
+  SignatureCoverPoster,
+  SignatureHybridReelStage,
+  foleyDbGain,
+  type SignatureSurfaceMode,
+} from './SignatureHybridReelStage.js';

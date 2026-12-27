@@ -74,7 +74,9 @@
           "properties": {
             "src": { "$ref": "#/$defs/audioPath" },
             "baseVolume": { "type": "number", "minimum": 0, "maximum": 1 },
-            "duckingDb": { "type": "number", "minimum": -40, "maximum": 0 }
+            "duckingDb": { "type": "number", "minimum": -40, "maximum": 0 },
+            "fadeInSec": { "type": "number", "minimum": 0, "maximum": 5 },
+            "fadeOutSec": { "type": "number", "minimum": 0, "maximum": 5 }
           }
         },
         "voiceover": {
@@ -93,7 +95,7 @@
       "properties": {
         "component": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9_-]+\\.tsx$"
+          "pattern": "^(built-in:signature-cover|[A-Za-z0-9_-]+\\.tsx)$"
         },
         "label": { "type": "string" },
         "props": { "type": "object" }
@@ -424,6 +426,156 @@
         "props": { "type": "object" }
       }
     },
+    "signatureHybridReelScene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "durationInSeconds", "chapters"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "type": { "type": "string", "const": "signature-hybrid-reel" },
+        "durationInSeconds": { "type": "number", "minimum": 0.5, "maximum": 120 },
+        "voiceover": { "$ref": "#/$defs/sceneVoiceover" },
+        "transition": { "$ref": "#/$defs/sceneTransition" },
+        "reelCode": { "type": "string" },
+        "totalChaptersLabel": { "type": "string" },
+        "qaCheckpoints": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "atSecond"],
+            "properties": {
+              "id": { "$ref": "#/$defs/slug" },
+              "atSecond": { "type": "number", "minimum": 0, "maximum": 600 },
+              "label": { "type": "string" }
+            }
+          }
+        },
+        "chapters": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "chapterNumber",
+              "surface",
+              "kind",
+              "startSec",
+              "endSec",
+              "runningHead",
+              "headline"
+            ],
+            "properties": {
+              "id": { "$ref": "#/$defs/slug" },
+              "chapterNumber": { "type": "string" },
+              "surface": { "type": "string", "enum": ["dark", "paper"] },
+              "kind": {
+                "type": "string",
+                "enum": ["hook-plate", "swiss-diagram", "protocol-plate", "closing-folio"]
+              },
+              "startSec": { "type": "number", "minimum": 0 },
+              "endSec": { "type": "number", "minimum": 0.1 },
+              "tickIndex": { "type": "integer", "minimum": 1, "maximum": 24 },
+              "runningHead": { "type": "string", "minLength": 1 },
+              "transition": { "type": "string", "enum": ["shutter", "optical-defocus"] },
+              "eyebrow": { "type": "string" },
+              "headline": { "type": "string", "minLength": 1 },
+              "highlightText": { "type": "string" },
+              "subheadline": { "type": "string" },
+              "monocleStrip": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "plate": { "$ref": "#/$defs/mediaPath" },
+              "objectPosition": { "type": "string" },
+              "diagram": { "type": "object" },
+              "protocolItems": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["text", "verdict"],
+                  "properties": {
+                    "text": { "type": "string" },
+                    "verdict": { "type": "string", "enum": ["check", "cross"] },
+                    "tag": { "type": "string" }
+                  }
+                }
+              },
+              "authorityLine": { "type": "string" },
+              "handleOrUrl": { "type": "string" },
+              "phoneOrSecondary": { "type": "string" }
+            }
+          }
+        },
+        "wordPhrases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "startSec", "endSec", "words"],
+            "properties": {
+              "id": { "type": "string" },
+              "startSec": { "type": "number", "minimum": 0 },
+              "endSec": { "type": "number", "minimum": 0 },
+              "words": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["text", "startSec", "endSec"],
+                  "properties": {
+                    "text": { "type": "string" },
+                    "startSec": { "type": "number", "minimum": 0 },
+                    "endSec": { "type": "number", "minimum": 0 },
+                    "accent": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "foley": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "foleyDb": { "type": "number", "minimum": -40, "maximum": 0 }
+          }
+        }
+      }
+    },
+    "signatureCoverScene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "durationInSeconds", "runningHead", "headline", "plate"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "type": { "type": "string", "const": "signature-cover" },
+        "durationInSeconds": { "type": "number", "minimum": 0.5, "maximum": 60 },
+        "reelCode": { "type": "string" },
+        "seriesLabel": { "type": "string" },
+        "surface": { "type": "string", "enum": ["dark", "paper"] },
+        "runningHead": { "type": "string", "minLength": 1 },
+        "eyebrow": { "type": "string" },
+        "headline": { "type": "string", "minLength": 1 },
+        "highlightText": { "type": "string" },
+        "monocleStrip": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "plate": { "$ref": "#/$defs/mediaPath" },
+        "objectPosition": { "type": "string" },
+        "authorityLine": { "type": "string" },
+        "handleOrUrl": { "type": "string" },
+        "phoneOrSecondary": { "type": "string" }
+      }
+    },
     "scenesList": {
       "type": "array",
       "minItems": 1,
@@ -439,7 +591,9 @@
           { "$ref": "#/$defs/quoteSpotlightScene" },
           { "$ref": "#/$defs/checklistVerdictScene" },
           { "$ref": "#/$defs/ctaLockupScene" },
-          { "$ref": "#/$defs/customScene" }
+          { "$ref": "#/$defs/customScene" },
+          { "$ref": "#/$defs/signatureHybridReelScene" },
+          { "$ref": "#/$defs/signatureCoverScene" }
         ]
       }
     },

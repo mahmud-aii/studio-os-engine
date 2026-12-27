@@ -9,19 +9,25 @@ import {
   renderStill,
   selectComposition,
 } from '@remotion/renderer';
+import { sanitizeArabicOpenTypeShaping } from '@studio-os/shared-fonts';
 import {
   DEFAULT_FPS,
   computeSceneTimeline,
   resolveMotionBrand,
   type BrandTokens,
   type MotionOrder,
+  type MotionScene,
   type QaGridProps,
   type QaStillTile,
   type ReelInputProps,
+  type ResolveMotionBrandLogos,
+  type ResolvedBrandContact,
+  type SignatureCoverSceneData,
 } from './types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
+const SHARED_FONTS_DIR = path.join(REPO_ROOT, 'packages', 'shared-fonts');
 
 function resolveBrowserExecutable(): string | undefined {
   const explicit = process.env.REMOTION_BROWSER_EXECUTABLE?.trim();
@@ -49,43 +55,231 @@ function parseFrameRange(): [number, number] | undefined {
   return [start, end];
 }
 
-async function resolveLogoDataUri(
+let cachedInlineSvgFontCss: string | null = null;
+
+async function getInlineSvgFontCss(): Promise<string> {
+  if (cachedInlineSvgFontCss !== null) {
+    return cachedInlineSvgFontCss;
+  }
+
+  const filesDir = path.join(SHARED_FONTS_DIR, 'files');
+  const rules: string[] = [];
+
+  const arabicRange =
+    'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC';
+  const latinExtRange =
+    'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020';
+  const latinRange =
+    'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2212,U+FEFF,U+FFFD';
+
+  const specs: Array<{ family: string; weight: string; file: string; range: string }> = [
+    {
+      family: 'IBM Plex Sans Arabic',
+      weight: '600',
+      file: 'ibm-plex-sans-arabic-arabic-600-normal.woff2',
+      range: arabicRange,
+    },
+    {
+      family: 'IBM Plex Sans Arabic',
+      weight: '600',
+      file: 'ibm-plex-sans-arabic-latin-ext-600-normal.woff2',
+      range: latinExtRange,
+    },
+    {
+      family: 'IBM Plex Sans Arabic',
+      weight: '600',
+      file: 'ibm-plex-sans-arabic-latin-600-normal.woff2',
+      range: latinRange,
+    },
+    {
+      family: 'IBM Plex Sans Arabic',
+      weight: '700',
+      file: 'ibm-plex-sans-arabic-arabic-700-normal.woff2',
+      range: arabicRange,
+    },
+    {
+      family: 'IBM Plex Sans Arabic',
+      weight: '700',
+      file: 'ibm-plex-sans-arabic-latin-ext-700-normal.woff2',
+      range: latinExtRange,
+    },
+    {
+      family: 'IBM Plex Sans Arabic',
+      weight: '700',
+      file: 'ibm-plex-sans-arabic-latin-700-normal.woff2',
+      range: latinRange,
+    },
+    {
+      family: 'Plus Jakarta Sans',
+      weight: '200 800',
+      file: 'plus-jakarta-sans-latin-ext-wght-normal.woff2',
+      range: latinExtRange,
+    },
+    {
+      family: 'Plus Jakarta Sans',
+      weight: '200 800',
+      file: 'plus-jakarta-sans-latin-wght-normal.woff2',
+      range: latinRange,
+    },
+  ];
+
+  for (const spec of specs) {
+    try {
+      const buf = await readFile(path.join(filesDir, spec.file));
+      const b64 = buf.toString('base64');
+      rules.push(
+        `@font-face{font-family:'${spec.family}';font-style:normal;font-weight:${spec.weight};font-display:block;src:url('data:font/woff2;base64,${b64}') format('woff2');unicode-range:${spec.range};}`
+      );
+    } catch {
+      // Optional subset missing
+    }
+  }
+
+  cachedInlineSvgFontCss = rules.join(' ');
+  return cachedInlineSvgFontCss;
+}
+
+function detectSvgFullLockup(svgSource: string): boolean {
+  if (/<text\b/i.test(svgSource)) {
+    return true;
+  }
+  const vbMatch = svgSource.match(
+    /\bviewBox\s*=\s*["']\s*[-+]?\d*\.?\d+(?:[,\s]+)[-+]?\d*\.?\d+(?:[,\s]+)([-+]?\d*\.?\d+)(?:[,\s]+)([-+]?\d*\.?\d+)\s*["']/i
+  );
+  if (vbMatch) {
+    const w = Number(vbMatch[1]);
+    const h = Number(vbMatch[2]);
+    if (w > 0 && h > 0 && w / h >= 1.55) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function normalizeBrandSvgDataUri(absSvgPath: string): Promise<{
+  dataUri: string;
+  isFullLockup: boolean;
+}> {
+  const raw = await readFile(absSvgPath);
+  let svg = raw.toString('utf8');
+  const isFullLockup = detectSvgFullLockup(svg);
+
+  if (/@import\s+url\([^)]*fonts\.googleapis\.com[^)]*\)\s*;?/i.test(svg) || /<text\b/i.test(svg)) {
+    const inlineCss = await getInlineSvgFontCss();
+    if (/@import\s+url\([^)]*fonts\.googleapis\.com[^)]*\)\s*;?/i.test(svg)) {
+      svg = svg.replace(/@import\s+url\([^)]*fonts\.googleapis\.com[^)]*\)\s*;?/gi, inlineCss);
+    } else if (inlineCss && /<style\b[^>]*>/i.test(svg)) {
+      svg = svg.replace(/<style\b([^>]*)>/i, `<style$1>${inlineCss} `);
+    } else if (inlineCss) {
+      svg = svg.replace(/<svg\b([^>]*)>/i, `<svg$1><defs><style>${inlineCss}</style></defs>`);
+    }
+  }
+
+  svg = svg.replace(/(<text\b[^>]*>)([\s\S]*?)(<\/text>)/gi, (_full, open, inner, close) => {
+    return `${open}${sanitizeArabicOpenTypeShaping(String(inner))}${close}`;
+  });
+
+  svg = svg.replace(/<svg\b([^>]*)>/i, (full, attrs: string) => {
+    const hasWidth = /\bwidth\s*=/i.test(attrs);
+    const hasHeight = /\bheight\s*=/i.test(attrs);
+    if (hasWidth && hasHeight) return full;
+    const vbMatch = attrs.match(
+      /\bviewBox\s*=\s*["']\s*[-+]?\d*\.?\d+(?:[,\s]+)[-+]?\d*\.?\d+(?:[,\s]+)([-+]?\d*\.?\d+)(?:[,\s]+)([-+]?\d*\.?\d+)\s*["']/i
+    );
+    if (!vbMatch) return full;
+    const extra = `${hasWidth ? '' : ` width="${vbMatch[1]}"`}${hasHeight ? '' : ` height="${vbMatch[2]}"`}`;
+    return `<svg${attrs}${extra}>`;
+  });
+
+  return {
+    dataUri: `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`,
+    isFullLockup,
+  };
+}
+
+async function resolveBrandContactMeta(
+  brandDir: string,
+  division?: string
+): Promise<ResolvedBrandContact | undefined> {
+  try {
+    const metaRaw = await readFile(path.join(brandDir, 'brand-meta.json'), 'utf8');
+    const meta = JSON.parse(metaRaw) as {
+      contact?: ResolvedBrandContact;
+      divisions?: Record<string, { contact?: ResolvedBrandContact }>;
+    };
+    const divContact = division ? meta.divisions?.[division]?.contact : undefined;
+    if (divContact || meta.contact) {
+      return {
+        ...(meta.contact ?? {}),
+        ...(divContact ?? {}),
+      };
+    }
+  } catch {
+    // Optional runtime brand-meta.json
+  }
+  return undefined;
+}
+
+async function resolveMotionBrandLogos(
   brandDir: string,
   tokens: BrandTokens,
   locale: MotionOrder['locale'],
   division: string | undefined,
   themeVariant: MotionOrder['themeVariant']
-): Promise<string> {
+): Promise<ResolveMotionBrandLogos> {
   const divGlossary = division
     ? tokens.divisions?.[division]?.glossary?.[locale]
     : undefined;
   const baseGlossary = tokens.glossary[locale];
-  const logoRel =
-    themeVariant === 'light'
-      ? divGlossary?.logoOnLight ??
-        divGlossary?.logo ??
-        baseGlossary?.logoOnLight ??
-        baseGlossary?.logo
-      : divGlossary?.logoOnDark ??
-        divGlossary?.logo ??
-        baseGlossary?.logoOnDark ??
-        baseGlossary?.logo;
-  if (!logoRel) {
+
+  const darkRel =
+    divGlossary?.logoOnDark ??
+    divGlossary?.logo ??
+    baseGlossary?.logoOnDark ??
+    baseGlossary?.logo;
+  const lightRel =
+    divGlossary?.logoOnLight ??
+    divGlossary?.logo ??
+    baseGlossary?.logoOnLight ??
+    baseGlossary?.logo;
+
+  const primaryRel = themeVariant === 'light' ? lightRel ?? darkRel : darkRel ?? lightRel;
+  if (!primaryRel) {
     throw new Error(`Missing logo for brand=${tokens.brandId} locale=${locale}`);
   }
-  const svgBuffer = await readFile(path.join(brandDir, logoRel));
-  return `data:image/svg+xml;base64,${svgBuffer.toString('base64')}`;
+
+  const [primarySvg, darkSvg, lightSvg, contact] = await Promise.all([
+    normalizeBrandSvgDataUri(path.join(brandDir, primaryRel)),
+    darkRel
+      ? normalizeBrandSvgDataUri(path.join(brandDir, darkRel))
+      : Promise.resolve(undefined),
+    lightRel
+      ? normalizeBrandSvgDataUri(path.join(brandDir, lightRel))
+      : Promise.resolve(undefined),
+    resolveBrandContactMeta(brandDir, division),
+  ]);
+
+  return {
+    primaryDataUri: primarySvg.dataUri,
+    onDarkDataUri: darkSvg?.dataUri ?? primarySvg.dataUri,
+    onLightDataUri: lightSvg?.dataUri ?? primarySvg.dataUri,
+    isFullLockup: Boolean(
+      primarySvg.isFullLockup || darkSvg?.isFullLockup || lightSvg?.isFullLockup
+    ),
+    contact,
+  };
 }
 
 function findCustomComponentName(order: MotionOrder): string | undefined {
+  const isExternalFile = (comp?: string) => Boolean(comp && !comp.startsWith('built-in:'));
   for (const s of order.scenes ?? []) {
-    if (s.type === 'custom') return s.component;
+    if (s.type === 'custom' && isExternalFile(s.component)) return s.component;
   }
-  if (order.cover?.component) return order.cover.component;
+  if (isExternalFile(order.cover?.component)) return order.cover?.component;
   for (const r of order.reels ?? []) {
-    if (r.cover?.component) return r.cover.component;
+    if (isExternalFile(r.cover?.component)) return r.cover?.component;
     for (const s of r.scenes ?? []) {
-      if (s.type === 'custom') return s.component;
+      if (s.type === 'custom' && isExternalFile(s.component)) return s.component;
     }
   }
   return undefined;
@@ -111,6 +305,7 @@ async function main() {
   await mkdir(path.join(mediaDir, 'audio'), { recursive: true });
   await mkdir(path.join(mediaDir, 'images'), { recursive: true });
   await mkdir(path.join(mediaDir, 'videos'), { recursive: true });
+  await mkdir(path.join(mediaDir, 'sfx'), { recursive: true });
 
   const masterAudioScript = path.join(activeDir, 'master-audio.mjs');
   let hasMasterScript = false;
@@ -224,7 +419,7 @@ async function main() {
     let primaryBrand = resolveMotionBrand(
       tokens,
       order.locale,
-      await resolveLogoDataUri(
+      await resolveMotionBrandLogos(
         brandDir,
         tokens,
         order.locale,
@@ -237,7 +432,7 @@ async function main() {
     let compHeight: number = order.height ?? 1920;
 
     for (const unit of reelUnits) {
-      const logoUri = await resolveLogoDataUri(
+      const logos = await resolveMotionBrandLogos(
         brandDir,
         tokens,
         unit.subOrder.locale,
@@ -247,14 +442,31 @@ async function main() {
       const brand = resolveMotionBrand(
         tokens,
         unit.subOrder.locale,
-        logoUri,
+        logos,
         unit.subOrder.division
       );
       primaryBrand = brand;
       const prefix = unit.reelCode ? `[${unit.reelCode}] ` : '';
 
-      // 1. Optional bespoke 9:16 editorial cover poster still
+      // 1. Optional bespoke or built-in 9:16 editorial cover poster still
       if (unit.cover) {
+        const coverScene: MotionScene =
+          unit.cover.component === 'built-in:signature-cover'
+            ? ({
+                ...(unit.cover.props ?? {}),
+                id: `${unit.reelId}-cover-scene`,
+                type: 'signature-cover',
+                durationInSeconds: 1,
+              } as SignatureCoverSceneData)
+            : {
+                id: `${unit.reelId}-cover-scene`,
+                type: 'custom',
+                component: unit.cover.component,
+                chrome: 'none',
+                durationInSeconds: 1,
+                props: unit.cover.props,
+              };
+
         const coverOrder: MotionOrder = {
           orderId: `${unit.reelId}-cover`,
           brand: unit.subOrder.brand,
@@ -264,16 +476,7 @@ async function main() {
           width: unit.subOrder.width,
           height: unit.subOrder.height,
           themeVariant: unit.subOrder.themeVariant,
-          scenes: [
-            {
-              id: `${unit.reelId}-cover-scene`,
-              type: 'custom',
-              component: unit.cover.component,
-              chrome: 'none',
-              durationInSeconds: 1,
-              props: unit.cover.props,
-            },
-          ],
+          scenes: [coverScene],
         };
         const coverInputProps: ReelInputProps = { order: coverOrder, brand };
         const coverComposition = await selectComposition({
@@ -336,7 +539,7 @@ async function main() {
 
       for (const item of items) {
         if (
-          item.scene.type === 'custom' &&
+          (item.scene.type === 'custom' || item.scene.type === 'signature-hybrid-reel') &&
           item.scene.qaCheckpoints &&
           item.scene.qaCheckpoints.length > 0
         ) {

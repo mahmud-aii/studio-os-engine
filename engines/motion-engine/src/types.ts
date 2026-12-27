@@ -232,6 +232,112 @@ export interface CustomSceneData extends BaseScene {
   props?: Record<string, unknown>;
 }
 
+export interface SignatureWhisperWord {
+  text: string;
+  startSec: number;
+  endSec: number;
+  accent?: boolean;
+}
+
+export interface SignatureCaptionPhrase {
+  id: string;
+  startSec: number;
+  endSec: number;
+  words: SignatureWhisperWord[];
+}
+
+export interface StatutoryCountdownDiagramConfig {
+  kind: 'statutory-countdown';
+  totalDays?: number;
+  dayPrefix?: string;
+  terminalTag: string;
+  sealStatusLabel: string;
+  clockActiveLabel: string;
+  footnote?: string;
+}
+
+export interface HorizonAlignmentTrack {
+  label: string;
+  sublabel?: string;
+  baseRatio: number;
+  bufferRatio: number;
+  status: 'compliant' | 'truncated';
+  verdictTag: string;
+}
+
+export interface HorizonAlignmentDiagramConfig {
+  kind: 'horizon-alignment';
+  baseSegmentLabel: string;
+  bufferSegmentLabel: string;
+  datumLabel: string;
+  tracks: HorizonAlignmentTrack[];
+  footnote?: string;
+}
+
+export type SignatureSwissDiagramConfig =
+  | StatutoryCountdownDiagramConfig
+  | HorizonAlignmentDiagramConfig;
+
+export interface SignatureProtocolRow {
+  text: string;
+  verdict: 'check' | 'cross';
+  tag?: string;
+}
+
+export interface SignatureChapterSpec {
+  id: string;
+  chapterNumber: string;
+  surface: 'dark' | 'paper';
+  kind: 'hook-plate' | 'swiss-diagram' | 'protocol-plate' | 'closing-folio';
+  startSec: number;
+  endSec: number;
+  tickIndex?: number;
+  runningHead: string;
+  transition?: 'shutter' | 'optical-defocus';
+  eyebrow?: string;
+  headline: string;
+  highlightText?: string;
+  subheadline?: string;
+  monocleStrip?: string[];
+  plate?: string;
+  objectPosition?: string;
+  diagram?: SignatureSwissDiagramConfig;
+  protocolItems?: SignatureProtocolRow[];
+  authorityLine?: string;
+  handleOrUrl?: string;
+  phoneOrSecondary?: string;
+}
+
+export interface SignatureHybridReelSceneData extends BaseScene {
+  type: 'signature-hybrid-reel';
+  reelCode?: string;
+  totalChaptersLabel?: string;
+  qaCheckpoints?: CustomSceneQaCheckpoint[];
+  chapters: SignatureChapterSpec[];
+  wordPhrases?: SignatureCaptionPhrase[];
+  foley?: {
+    enabled?: boolean;
+    foleyDb?: number;
+  };
+}
+
+export interface SignatureCoverSceneData extends BaseScene {
+  type: 'signature-cover';
+  reelCode?: string;
+  seriesLabel?: string;
+  surface?: 'dark' | 'paper';
+  runningHead: string;
+  eyebrow?: string;
+  headline: string;
+  highlightText?: string;
+  monocleStrip?: string[];
+  plate: string;
+  objectPosition?: string;
+  authorityLine?: string;
+  handleOrUrl?: string;
+  phoneOrSecondary?: string;
+}
+
 export type HookSceneData = HookKineticSceneData;
 export type StatSceneData = StatCounterSceneData;
 export type BrollTextSceneData = BrollEditorialSceneData;
@@ -249,10 +355,18 @@ export type MotionScene =
   | QuoteSpotlightSceneData
   | ChecklistVerdictSceneData
   | CtaLockupSceneData
-  | CustomSceneData;
+  | CustomSceneData
+  | SignatureHybridReelSceneData
+  | SignatureCoverSceneData;
 
 export interface MotionAudioConfig {
-  bgm?: { src?: string; baseVolume?: number; duckingDb?: number };
+  bgm?: {
+    src?: string;
+    baseVolume?: number;
+    duckingDb?: number;
+    fadeInSec?: number;
+    fadeOutSec?: number;
+  };
   voiceover?: { src?: string };
 }
 
@@ -306,6 +420,11 @@ export interface MotionOrder {
   reels?: MotionBatchReelItem[];
 }
 
+export interface ResolvedBrandContact {
+  domain?: string;
+  whatsapp?: string;
+}
+
 export interface ResolvedMotionBrand {
   brandId: string;
   divisionId?: string;
@@ -315,6 +434,11 @@ export interface ResolvedMotionBrand {
   officialName: string;
   tagline: string;
   logoDataUri: string;
+  logoOnDarkDataUri: string;
+  logoOnLightDataUri: string;
+  logoIsFullLockup: boolean;
+  latinFont: string;
+  contact?: ResolvedBrandContact;
   palette: Palette;
   fonts: ScriptFontConfig;
   arabicLetterSpacing: '0px';
@@ -381,10 +505,18 @@ export function computeSceneTimeline(
   return { items, totalFrames: Math.max(60, cursor) };
 }
 
+export interface ResolveMotionBrandLogos {
+  primaryDataUri: string;
+  onDarkDataUri?: string;
+  onLightDataUri?: string;
+  isFullLockup?: boolean;
+  contact?: ResolvedBrandContact;
+}
+
 export function resolveMotionBrand(
   tokens: BrandTokens,
   locale: LocaleCode,
-  logoDataUri: string,
+  logoInput: string | ResolveMotionBrandLogos,
   division?: string
 ): ResolvedMotionBrand {
   const baseGlossary = tokens.glossary[locale];
@@ -402,6 +534,10 @@ export function resolveMotionBrand(
   const officialName = divGlossary?.officialName ?? baseGlossary.officialName;
   const tagline = divGlossary?.tagline ?? baseGlossary.tagline ?? '';
   const isArabic = scriptForLocale(locale) === 'arabic';
+  const logos: ResolveMotionBrandLogos =
+    typeof logoInput === 'string'
+      ? { primaryDataUri: logoInput }
+      : logoInput;
 
   return {
     brandId: tokens.brandId,
@@ -411,7 +547,12 @@ export function resolveMotionBrand(
     direction,
     officialName,
     tagline,
-    logoDataUri,
+    logoDataUri: logos.primaryDataUri,
+    logoOnDarkDataUri: logos.onDarkDataUri ?? logos.primaryDataUri,
+    logoOnLightDataUri: logos.onLightDataUri ?? logos.primaryDataUri,
+    logoIsFullLockup: Boolean(logos.isFullLockup),
+    latinFont: tokens.typography.scripts.latin.heading || 'Plus Jakarta Sans',
+    contact: logos.contact,
     palette: {
       ...tokens.palette,
       ...(div?.palette ?? {}),

@@ -45,6 +45,8 @@ export const StudioReel: React.FC<ReelInputProps> = ({ order, brand }) => {
   const bgmSrc = order.audio?.bgm?.src?.trim() || undefined;
   const bgmBaseVolume = order.audio?.bgm?.baseVolume ?? 0.65;
   const bgmDuckingDb = order.audio?.bgm?.duckingDb ?? DEFAULT_DUCKING_DB;
+  const bgmFadeInFrames = Math.round((order.audio?.bgm?.fadeInSec ?? 0.6) * fps);
+  const bgmFadeOutFrames = Math.round((order.audio?.bgm?.fadeOutSec ?? 1.0) * fps);
 
   const voRanges: FrameRange[] = [];
   if (globalVoSrc) {
@@ -60,7 +62,11 @@ export const StudioReel: React.FC<ReelInputProps> = ({ order, brand }) => {
     }
   }
 
-  const hasCaptions = Boolean(order.captions && order.captions.length > 0);
+  const hasSignatureStage = items.some(
+    (item) =>
+      item.scene.type === 'signature-hybrid-reel' || item.scene.type === 'signature-cover'
+  );
+  const hasCaptions = Boolean(!hasSignatureStage && order.captions && order.captions.length > 0);
 
   return (
     <AbsoluteFill style={{ backgroundColor: theme.bg }}>
@@ -69,7 +75,11 @@ export const StudioReel: React.FC<ReelInputProps> = ({ order, brand }) => {
           src={staticFile(bgmSrc)}
           loop
           volume={(f) =>
-            computeDuckedBgmVolume(f, voRanges, bgmBaseVolume, bgmDuckingDb)
+            computeDuckedBgmVolume(f, voRanges, bgmBaseVolume, bgmDuckingDb, {
+              totalFrames,
+              fadeInFrames: bgmFadeInFrames,
+              fadeOutFrames: bgmFadeOutFrames,
+            })
           }
         />
       ) : null}
@@ -79,7 +89,9 @@ export const StudioReel: React.FC<ReelInputProps> = ({ order, brand }) => {
       {items.map((item) => {
         const sceneVoSrc = item.scene.voiceover?.src?.trim() || undefined;
         const useStudioChrome =
-          item.scene.type !== 'custom' || item.scene.chrome === 'studio';
+          item.scene.type !== 'signature-hybrid-reel' &&
+          item.scene.type !== 'signature-cover' &&
+          (item.scene.type !== 'custom' || item.scene.chrome === 'studio');
         return (
           <Sequence
             key={item.scene.id}
@@ -115,7 +127,9 @@ export const StudioReel: React.FC<ReelInputProps> = ({ order, brand }) => {
         );
       })}
 
-      <CaptionsOverlay captions={order.captions} brand={brand} theme={theme} />
+      {!hasSignatureStage ? (
+        <CaptionsOverlay captions={order.captions} brand={brand} theme={theme} />
+      ) : null}
     </AbsoluteFill>
   );
 };

@@ -584,11 +584,12 @@ class ArabicTranscriber:
         return {"transcript": str(parsed.get("transcript") or "").strip(), "words": clean_words}
 
 
-def trim_and_normalize_wav(
+def trim_leading_trailing_wav(
     src_wav: pathlib.Path,
     dest_wav: pathlib.Path,
     margin_sec: float = AUTO_EDITOR_MARGIN_SEC,
 ) -> float:
+    """Trim dead leading/trailing silence into 24kHz mono pcm_s16le prior to word alignment."""
     dest_wav.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmpd:
         ae_out = pathlib.Path(tmpd) / "ae_trimmed.wav"
@@ -610,14 +611,11 @@ def trim_and_normalize_wav(
             if ae_res.returncode == 0 and ae_out.exists():
                 trimmed_input = ae_out
 
-        if trimmed_input == src_wav:
-            af_chain = (
-                "silenceremove=start_periods=1:start_duration=0.15:start_threshold=-45dB,"
-                "loudnorm=I=-16:TP=-1.5:LRA=11"
-            )
-        else:
-            af_chain = "loudnorm=I=-16:TP=-1.5:LRA=11"
-
+        af_chain = (
+            "highpass=f=75"
+            if trimmed_input != src_wav
+            else "highpass=f=75,silenceremove=start_periods=1:start_duration=0.12:start_threshold=-44dB"
+        )
         subprocess.run(
             [
                 "ffmpeg",
@@ -640,57 +638,391 @@ def trim_and_normalize_wav(
     return wav_duration_seconds(dest_wav)
 
 
+def suppress_interword_breath_gasps(
+    wav_path: pathlib.Path,
+    words: list[dict[str, Any]],
+    guard_sec: float = 0.035,
+    min_gap_sec: float = 0.12,
+    fade_sec: float = 0.025,
+    floor_gain: float = 0.14,
+    breath_ceiling_dbfs: float = -21.0,
+) -> int:
+    """Attenuate non-vocal inhalation gasps inside inter-word gaps using 25ms cosine ramps.
+
+    Preserves 100% of spoken word onsets/codas and zero sample-length drift.
+    Returns count of attenuated breath intervals.
+    """
+    if not wav_path.exists():
+        return 0
+
+    import math
+    import numpy as np
+
+    with wave.open(str(wav_path), "rb") as wf:
+        n_channels = wf.getnchannels()
+        sampwidth = wf.getsampwidth()
+        sample_rate = wf.getframerate() or 24000
+        n_frames = wf.getnframes()
+        raw_pcm = wf.readframes(n_frames)
+
+    if sampwidth != 2 or n_channels != 1 or n_frames < int(sample_rate * 0.25):
+        return 0
+
+    samples = np.frombuffer(raw_pcm, dtype=np.int16).astype(np.float32) / 32768.0
+    total_sec = float(len(samples)) / float(sample_rate)
+
+    # Build candidate non-speech intervals from faster-whisper word boundaries
+    candidate_gaps: list[tuple[float, float]] = []
+    if words:
+        sorted_w = sorted(words, key=lambda w: float(w["start"]))
+        first_s = float(sorted_w[0]["start"]) - guard_sec
+        if first_s >= min_gap_sec:
+            candidate_gaps.append((0.0, first_s))
+        for i in range(len(sorted_w) - 1):
+            g_start = float(sorted_w[i]["end"]) + guard_sec
+            g_end = float(sorted_w[i + 1]["start"]) - guard_sec
+            if g_end - g_start >= min_gap_sec:
+                candidate_gaps.append((g_start, g_end))
+        last_e = float(sorted_w[-1]["end"]) + (guard_sec * 1.4)
+        if total_sec - last_e >= min_gap_sec:
+            candidate_gaps.append((last_e, total_sec))
+
+    breath_ceiling_lin = 10.0 ** (breath_ceiling_dbfs / 20.0)
+    gate_thresh_lin = 10.0 ** (-34.0 / 20.0)
+    fade_n = max(8, int(round(fade_sec * sample_rate)))
+    attenuated_count = 0
+
+    for g_start, g_end in candidate_gaps:
+        i0 = max(0, min(len(samples), int(round(g_start * sample_rate))))
+        i1 = max(i0, min(len(samples), int(round(g_end * sample_rate))))
+        seg_len = i1 - i0
+        if seg_len < fade_n * 2:
+            continue
+
+        seg = samples[i0:i1]
+        seg_rms = float(np.sqrt(np.mean(seg * seg) + 1e-12))
+        seg_peak = float(np.max(np.abs(seg)))
+        # Only attenuate genuine breath/noise gaps, never unaligned loud speech words
+        if seg_rms > breath_ceiling_lin or seg_peak > 0.32 or seg_rms < 1e-5:
+            continue
+
+        target_gain = floor_gain if seg_rms >= gate_thresh_lin else (floor_gain * 0.65)
+        env = np.full(seg_len, target_gain, dtype=np.float32)
+        ramp = 0.5 * (1.0 + np.cos(np.linspace(0.0, math.pi, fade_n, dtype=np.float32)))
+        # Start of gap: 1.0 -> target_gain; end of gap: target_gain -> 1.0
+        env[:fade_n] = target_gain + (1.0 - target_gain) * ramp
+        env[-fade_n:] = target_gain + (1.0 - target_gain) * ramp[::-1]
+        samples[i0:i1] = seg * env
+        attenuated_count += 1
+
+    pcm_out = np.clip(np.round(samples * 32767.0), -32768, 32767).astype(np.int16)
+    with wave.open(str(wav_path), "wb") as wf_out:
+        wf_out.setnchannels(1)
+        wf_out.setsampwidth(2)
+        wf_out.setframerate(sample_rate)
+        wf_out.writeframes(pcm_out.tobytes())
+
+    return attenuated_count
+
+
+def normalize_voiceover_lufs(
+    src_wav: pathlib.Path,
+    dest_wav: pathlib.Path,
+    target_lufs: float = -14.0,
+) -> float:
+    """Apply soft downward breath gate on deep gaps + EBU R128 -14 LUFS loudness normalization."""
+    dest_wav.parent.mkdir(parents=True, exist_ok=True)
+    af_chain = (
+        "highpass=f=75,"
+        "agate=threshold=0.012:ratio=2.6:attack=12:release=95:range=0.18,"
+        f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=10"
+    )
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(src_wav),
+            "-af",
+            af_chain,
+            "-ar",
+            "24000",
+            "-ac",
+            "1",
+            "-c:a",
+            "pcm_s16le",
+            str(dest_wav),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    return wav_duration_seconds(dest_wav)
+
+
+def trim_and_normalize_wav(
+    src_wav: pathlib.Path,
+    dest_wav: pathlib.Path,
+    margin_sec: float = AUTO_EDITOR_MARGIN_SEC,
+    target_lufs: float = -14.0,
+) -> float:
+    with tempfile.TemporaryDirectory() as tmpd:
+        stage_wav = pathlib.Path(tmpd) / "trimmed_pre.wav"
+        trim_leading_trailing_wav(src_wav, stage_wav, margin_sec=margin_sec)
+        return normalize_voiceover_lufs(stage_wav, dest_wav, target_lufs=target_lufs)
+
+
+ACCENT_TOKEN_RE = re.compile(r"(?:[A-Za-z]{2,}|[0-9٠-٩]+|\+\d+)")
+
+
+def split_cue_into_short_phrases(
+    text: str,
+    highlight: str | None = None,
+    max_words: int = 6,
+    max_chars: int = 44,
+) -> list[dict[str, Any]]:
+    tokens = [t for t in str(text or "").strip().split() if t]
+    if not tokens:
+        return []
+    chunks: list[list[str]] = []
+    cur: list[str] = []
+    for tok in tokens:
+        cand = " ".join(cur + [tok])
+        if cur and (len(cur) >= max_words or len(cand) > max_chars):
+            chunks.append(cur)
+            cur = [tok]
+        else:
+            cur.append(tok)
+    if cur:
+        # Rebalance single-word orphan tail onto previous chunk if safe
+        if len(cur) == 1 and chunks and len(chunks[-1]) < max_words:
+            chunks[-1].append(cur[0])
+        else:
+            chunks.append(cur)
+
+    out: list[dict[str, Any]] = []
+    for ch in chunks:
+        joined = " ".join(ch)
+        entry: dict[str, Any] = {"text": joined, "tokens": ch}
+        if highlight and highlight in joined:
+            entry["highlight"] = highlight
+        out.append(entry)
+    return out
+
+
+def build_word_synced_phrases(
+    caption_inputs: list[Any],
+    script_ar: str,
+    words: list[dict[str, Any]],
+    duration_sec: float,
+) -> list[dict[str, Any]]:
+    """Build single-line 4-6 word SignatureCaptionPhrase chunks locked to faster-whisper timestamps."""
+    raw_cues = [
+        {"text": c.strip(), "highlight": None}
+        if isinstance(c, str)
+        else {"text": str(c["text"]).strip(), "highlight": c.get("highlight")}
+        for c in (caption_inputs or [])
+    ]
+    if not raw_cues and script_ar:
+        raw_cues = [{"text": seg.strip(), "highlight": None} for seg in re.split(r"[.،؛!؟]+", script_ar) if seg.strip()]
+
+    short_phrases: list[dict[str, Any]] = []
+    for cue in raw_cues:
+        short_phrases.extend(
+            split_cue_into_short_phrases(cue["text"], cue.get("highlight"), max_words=6, max_chars=44)
+        )
+    if not short_phrases:
+        return []
+
+    flat_display_tokens: list[tuple[int, int, str, bool]] = []
+    for p_idx, ph in enumerate(short_phrases):
+        hl = str(ph.get("highlight") or "").strip()
+        hl_tokens = set(hl.split()) if hl else set()
+        for t_idx, tok in enumerate(ph["tokens"]):
+            clean_tok = tok.strip("،.؛:؟!\"'()[]{}")
+            is_acc = bool(
+                (hl and (clean_tok in hl_tokens or (len(clean_tok) >= 3 and clean_tok in hl)))
+                or ACCENT_TOKEN_RE.search(clean_tok)
+            )
+            flat_display_tokens.append((p_idx, t_idx, tok, is_acc))
+
+    n_disp = len(flat_display_tokens)
+    total_dur = max(1.0, float(duration_sec))
+
+    if not words:
+        step = total_dur / max(1, n_disp)
+        timed_map: dict[int, list[dict[str, Any]]] = {}
+        for idx, (p_idx, _t_idx, tok, is_acc) in enumerate(flat_display_tokens):
+            w_s = round(idx * step, 3)
+            w_e = round(min(total_dur, (idx + 1) * step), 3)
+            timed_map.setdefault(p_idx, []).append(
+                {"text": tok, "startSec": w_s, "endSec": max(round(w_s + 0.12, 3), w_e), "accent": is_acc}
+            )
+        return [
+            {
+                "id": f"phrase-{p_idx + 1:02d}",
+                "startSec": w_list[0]["startSec"],
+                "endSec": w_list[-1]["endSec"],
+                "words": w_list,
+            }
+            for p_idx, w_list in sorted(timed_map.items())
+        ]
+
+    # Sequence-align normalized display tokens against faster-whisper words monotonically
+    disp_norm = [normalize_arabic_phonetic_asr(t[2]) or t[2].lower() for t in flat_display_tokens]
+    asr_norm = [normalize_arabic_phonetic_asr(w["word"]) or str(w["word"]).lower() for w in words]
+    n_asr = len(words)
+
+    anchors: dict[int, tuple[int, int]] = {}
+    sm = difflib.SequenceMatcher(None, disp_norm, asr_norm, autojunk=False)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            for k in range(i2 - i1):
+                anchors[i1 + k] = (j1 + k, j1 + k)
+        elif tag == "replace" and (i2 - i1) > 0 and (j2 - j1) > 0:
+            span_i = i2 - i1
+            span_j = j2 - j1
+            for k in range(span_i):
+                a0 = j1 + int((k * span_j) // span_i)
+                a1 = j1 + max(int((k * span_j) // span_i), int(((k + 1) * span_j - 1) // span_i))
+                anchors[i1 + k] = (min(n_asr - 1, a0), min(n_asr - 1, max(a0, a1)))
+
+    # Interpolate any unanchored tokens monotonically between neighbors
+    token_times: list[tuple[float, float]] = []
+    for idx in range(n_disp):
+        if idx in anchors:
+            a0, a1 = anchors[idx]
+            s_t = float(words[a0]["start"])
+            e_t = float(words[a1]["end"])
+            token_times.append((s_t, max(s_t + 0.08, e_t)))
+        else:
+            prev_end = token_times[-1][1] if token_times else float(words[0]["start"])
+            next_anchor_idx = next((m for m in range(idx + 1, n_disp) if m in anchors), None)
+            if next_anchor_idx is not None:
+                next_start = float(words[anchors[next_anchor_idx][0]]["start"])
+                rem = max(1, next_anchor_idx - idx)
+                slot = max(0.08, (next_start - prev_end) / rem)
+                s_t = prev_end
+                e_t = max(s_t + 0.08, s_t + slot)
+            else:
+                rem = max(1, n_disp - idx)
+                end_cap = max(prev_end + 0.12, float(words[-1]["end"]))
+                slot = max(0.08, (end_cap - prev_end) / rem)
+                s_t = prev_end
+                e_t = min(total_dur, max(s_t + 0.08, s_t + slot))
+            token_times.append((s_t, e_t))
+
+    timed_phrases: dict[int, list[dict[str, Any]]] = {}
+    for idx, (p_idx, _t_idx, tok, is_acc) in enumerate(flat_display_tokens):
+        s_t, e_t = token_times[idx]
+        timed_phrases.setdefault(p_idx, []).append(
+            {
+                "text": tok,
+                "startSec": round(max(0.0, s_t), 3),
+                "endSec": round(max(s_t + 0.08, e_t), 3),
+                "accent": is_acc,
+            }
+        )
+
+    out_phrases: list[dict[str, Any]] = []
+    ordered_keys = sorted(timed_phrases.keys())
+    for k_pos, p_idx in enumerate(ordered_keys):
+        w_list = timed_phrases[p_idx]
+        p_start = w_list[0]["startSec"]
+        p_end = w_list[-1]["endSec"]
+        if k_pos + 1 < len(ordered_keys):
+            next_start = timed_phrases[ordered_keys[k_pos + 1]][0]["startSec"]
+            # Hold phrase briefly across micro-pauses up to next phrase onset (max +0.28s)
+            if next_start > p_end:
+                p_end = round(min(next_start - 0.02, p_end + 0.28), 3)
+        else:
+            p_end = round(min(total_dur, p_end + 0.32), 3)
+        out_phrases.append(
+            {
+                "id": f"phrase-{k_pos + 1:02d}",
+                "startSec": round(p_start, 3),
+                "endSec": round(max(p_start + 0.25, p_end), 3),
+                "words": w_list,
+            }
+        )
+    return out_phrases
+
+
 def align_caption_cues_to_words(
     caption_inputs: list[Any],
     words: list[dict[str, Any]],
     duration_sec: float,
 ) -> list[dict[str, Any]]:
-    total_ms = max(1000, int(round(duration_sec * 1000)))
-    cues_raw = [
-        {"text": c.strip()}
-        if isinstance(c, str)
-        else {"text": str(c["text"]).strip(), "highlight": c.get("highlight")}
-        for c in (caption_inputs or [])
-    ]
-    if not cues_raw:
+    phrases = build_word_synced_phrases(caption_inputs, "", words, duration_sec)
+    out: list[dict[str, Any]] = []
+    for ph in phrases:
+        text = " ".join(w["text"] for w in ph["words"])
+        acc_words = [w["text"] for w in ph["words"] if w.get("accent")]
+        item: dict[str, Any] = {
+            "text": text,
+            "startMs": max(0, int(round(ph["startSec"] * 1000))),
+            "endMs": max(250, int(round(ph["endSec"] * 1000))),
+        }
+        if acc_words:
+            item["highlight"] = acc_words[0]
+        out.append(item)
+    return out
+
+
+def resolve_signature_chapter_boundaries(
+    sig_chapters: list[dict[str, Any]],
+    words: list[dict[str, Any]],
+    total_dur: float,
+) -> list[tuple[float, float]]:
+    """Compute voice-aligned [startSec, endSec] windows for Signature Hybrid chapters."""
+    n_ch = len(sig_chapters)
+    if n_ch == 0:
         return []
-    if not words:
-        step = total_ms // len(cues_raw)
-        out = []
-        for i, cue in enumerate(cues_raw):
-            item: dict[str, Any] = {
-                "text": cue["text"],
-                "startMs": i * step,
-                "endMs": total_ms if i == len(cues_raw) - 1 else (i + 1) * step,
-            }
-            if cue.get("highlight"):
-                item["highlight"] = cue["highlight"]
-            out.append(item)
-        return out
+    weights = [float(ch.get("weight") or 1.0) for ch in sig_chapters]
+    total_w = sum(weights) or float(n_ch)
 
-    cue_word_counts = [max(1, len(normalize_arabic_for_qa(c["text"]).split())) for c in cues_raw]
-    total_cue_words = sum(cue_word_counts)
-    n_words = len(words)
-    aligned_cues: list[dict[str, Any]] = []
-    cursor = 0
+    starts = [0.0]
+    acc_w = 0.0
+    for i in range(n_ch - 1):
+        acc_w += weights[i]
+        nominal = (acc_w / total_w) * total_dur
+        anchor = str(sig_chapters[i + 1].get("anchorToken") or "").strip()
+        snapped = None
+        if anchor and words:
+            norm_anchor = normalize_arabic_phonetic_asr(anchor)
+            best_dist = 999.0
+            for w in words:
+                nw = normalize_arabic_phonetic_asr(w["word"])
+                if norm_anchor and nw and (norm_anchor in nw or nw in norm_anchor):
+                    ws = float(w["start"])
+                    dist = abs(ws - nominal)
+                    if dist <= max(3.6, total_dur * 0.22) and dist < best_dist:
+                        best_dist = dist
+                        snapped = max(0.0, ws - 0.06)
+        if snapped is None and words:
+            # Snap nominal boundary to nearest inter-word pause within +-1.2s
+            best_pause_score = -1.0
+            for wi in range(len(words) - 1):
+                g0 = float(words[wi]["end"])
+                g1 = float(words[wi + 1]["start"])
+                mid = 0.5 * (g0 + g1)
+                if abs(mid - nominal) <= 1.25:
+                    pause_len = max(0.0, g1 - g0)
+                    score = pause_len - (0.08 * abs(mid - nominal))
+                    if score > best_pause_score:
+                        best_pause_score = score
+                        snapped = mid
+        prev_s = starts[-1]
+        min_s = prev_s + 2.6
+        max_s = total_dur - (2.6 * (n_ch - 1 - i))
+        chosen = snapped if snapped is not None else nominal
+        starts.append(round(min(max_s, max(min_s, chosen)), 2))
 
-    for idx, cue in enumerate(cues_raw):
-        if idx == len(cues_raw) - 1:
-            end_idx = n_words - 1
-        else:
-            share = max(1, round((cue_word_counts[idx] / total_cue_words) * n_words))
-            end_idx = min(n_words - 1, cursor + share - 1)
-        start_w = words[min(cursor, n_words - 1)]
-        end_w = words[max(min(cursor, n_words - 1), end_idx)]
-        start_ms = max(0, int(round(float(start_w["start"]) * 1000)))
-        end_ms = min(total_ms, max(start_ms + 400, int(round(float(end_w["end"]) * 1000))))
-        entry: dict[str, Any] = {"text": cue["text"], "startMs": start_ms, "endMs": end_ms}
-        if cue.get("highlight"):
-            entry["highlight"] = cue["highlight"]
-        aligned_cues.append(entry)
-        cursor = min(n_words - 1, end_idx + 1)
-
-    return aligned_cues
+    windows: list[tuple[float, float]] = []
+    for i in range(n_ch):
+        s_sec = 0.0 if i == 0 else starts[i]
+        e_sec = round(total_dur, 2) if i == n_ch - 1 else starts[i + 1]
+        windows.append((s_sec, max(round(s_sec + 1.5, 2), e_sec)))
+    return windows
 
 
 def compile_motion_order_from_reel(
@@ -704,107 +1036,223 @@ def compile_motion_order_from_reel(
     brand = queue["brand"]
     division = reel.get("division") or queue.get("division") or ""
     locale = reel.get("locale") or queue.get("locale") or "ar"
-    total_dur = round(max(4.0, float(duration_sec) + 0.35), 2)
+    total_dur = round(max(4.0, float(duration_sec) + 0.45), 2)
     resolved_plates = [
         resolve_plate_media_path(p, catalog_index) for p in (reel.get("visualPlates") or [])
     ]
 
-    raw_scenes = reel.get("scenes") or []
+    sig_chapters_raw = reel.get("signatureChapters") or []
+    is_signature_hybrid = len(sig_chapters_raw) > 0
+    compiled_cover: dict[str, Any] | None = None
     scenes: list[dict[str, Any]] = []
-    if raw_scenes:
-        total_w = sum(float(sc.get("weight") or 1.0) for sc in raw_scenes)
-        allocated = 0.0
-        for idx, sc in enumerate(raw_scenes):
-            if idx == len(raw_scenes) - 1:
-                dur = round(max(1.5, total_dur - allocated), 2)
-            else:
-                dur = round(
-                    max(1.5, (float(sc.get("weight") or 1.0) / total_w) * total_dur),
-                    2,
-                )
-                allocated += dur
 
-            plate_media = (
-                resolve_plate_media_path(sc["archivePlate"], catalog_index)
-                if sc.get("archivePlate")
-                else resolved_plates[idx % len(resolved_plates)]
-            )
-            stype = sc["type"]
-            if stype == "hook-kinetic":
-                s_obj: dict[str, Any] = {
-                    "id": sc["id"],
-                    "type": "hook-kinetic",
-                    "durationInSeconds": dur,
-                    "headline": sc["headline"],
-                }
-                for opt in ("eyebrow", "highlightText", "subheadline", "accentTag"):
-                    if sc.get(opt):
-                        s_obj[opt] = sc[opt]
-                scenes.append(s_obj)
-            elif stype == "checklist-verdict":
-                s_obj = {
-                    "id": sc["id"],
-                    "type": "checklist-verdict",
-                    "durationInSeconds": dur,
-                    "headline": sc["headline"],
-                    "items": sc.get("checklistItems")
-                    or [
-                        {
-                            "text": sc.get("subheadline") or sc["headline"],
-                            "verdict": "check",
-                        },
-                        {"text": f"{brand}.com", "verdict": "check"},
-                    ],
-                }
-                for opt in ("eyebrow", "verdictSummary"):
-                    if sc.get(opt):
-                        s_obj[opt] = sc[opt]
-                scenes.append(s_obj)
-            elif stype == "cta-lockup":
-                s_obj = {
-                    "id": sc["id"],
-                    "type": "cta-lockup",
-                    "durationInSeconds": dur,
-                    "headline": sc["headline"],
-                    "handleOrUrl": sc.get("handleOrUrl") or f"{brand}.com",
-                }
-                for opt in ("eyebrow", "subheadline", "phoneOrSecondary", "note"):
-                    if sc.get(opt):
-                        s_obj[opt] = sc[opt]
-                scenes.append(s_obj)
-            else:
-                s_obj = {
-                    "id": sc["id"],
-                    "type": "broll-editorial",
-                    "durationInSeconds": dur,
-                    "headline": sc["headline"],
-                    "media": plate_media,
-                }
-                if sc.get("kicker") or sc.get("eyebrow"):
-                    s_obj["kicker"] = sc.get("kicker") or sc.get("eyebrow")
-                if sc.get("caption") or sc.get("subheadline"):
-                    s_obj["caption"] = sc.get("caption") or sc.get("subheadline")
-                if sc.get("creditOrLocation"):
-                    s_obj["creditOrLocation"] = sc["creditOrLocation"]
-                scenes.append(s_obj)
+    word_phrases = build_word_synced_phrases(
+        reel.get("captions") or [],
+        reel.get("script") or "",
+        words,
+        duration_sec,
+    )
+
+    if is_signature_hybrid:
+        windows = resolve_signature_chapter_boundaries(sig_chapters_raw, words, total_dur)
+        chapters_out: list[dict[str, Any]] = []
+        for idx, ch in enumerate(sig_chapters_raw):
+            s_sec, e_sec = windows[idx]
+            ch_obj: dict[str, Any] = {
+                "id": ch["id"],
+                "chapterNumber": ch["chapterNumber"],
+                "surface": ch["surface"],
+                "kind": ch["kind"],
+                "startSec": s_sec,
+                "endSec": e_sec,
+                "runningHead": ch["runningHead"],
+                "headline": ch["headline"],
+            }
+            if ch.get("archivePlate"):
+                ch_obj["plate"] = resolve_plate_media_path(ch["archivePlate"], catalog_index)
+            for opt in (
+                "tickIndex",
+                "transition",
+                "eyebrow",
+                "highlightText",
+                "subheadline",
+                "monocleStrip",
+                "objectPosition",
+                "diagram",
+                "protocolItems",
+                "authorityLine",
+                "handleOrUrl",
+                "phoneOrSecondary",
+            ):
+                if ch.get(opt) is not None:
+                    ch_obj[opt] = ch[opt]
+            chapters_out.append(ch_obj)
+
+        qa_checkpoints = [
+            {
+                "id": f"{reel['code'].lower()}-{ch['id']}",
+                "atSecond": round((ch["startSec"] + ch["endSec"]) * 0.5, 2),
+                "label": f"Ch {ch['chapterNumber']} ({ch['surface']})",
+            }
+            for ch in chapters_out
+        ]
+
+        scenes = [
+            {
+                "id": f"{reel['code'].lower()}-signature",
+                "type": "signature-hybrid-reel",
+                "durationInSeconds": total_dur,
+                "reelCode": reel["code"],
+                "totalChaptersLabel": f"/ {len(chapters_out):02d}",
+                "qaCheckpoints": qa_checkpoints,
+                "chapters": chapters_out,
+                "wordPhrases": word_phrases,
+                "foley": {"enabled": True, "foleyDb": -19},
+            }
+        ]
+
+        cover_src = reel.get("signatureCover") or {}
+        first_ch = chapters_out[0]
+        cover_plate = (
+            resolve_plate_media_path(cover_src["archivePlate"], catalog_index)
+            if cover_src.get("archivePlate")
+            else (first_ch.get("plate") or (resolved_plates[0] if resolved_plates else ""))
+        )
+        if cover_plate:
+            cover_props: dict[str, Any] = {
+                "reelCode": reel["code"],
+                "seriesLabel": cover_src.get("seriesLabel") or "/ 2026",
+                "surface": cover_src.get("surface") or "dark",
+                "runningHead": cover_src.get("runningHead") or first_ch["runningHead"],
+                "headline": cover_src.get("headline") or first_ch["headline"],
+                "plate": cover_plate,
+                "objectPosition": cover_src.get("objectPosition")
+                or first_ch.get("objectPosition")
+                or "center 58%",
+            }
+            for opt in (
+                "eyebrow",
+                "highlightText",
+                "monocleStrip",
+                "authorityLine",
+                "handleOrUrl",
+                "phoneOrSecondary",
+            ):
+                val = cover_src.get(opt) if cover_src.get(opt) is not None else first_ch.get(opt)
+                if val is not None:
+                    cover_props[opt] = val
+            compiled_cover = {
+                "component": "built-in:signature-cover",
+                "label": f"[{reel['code']}] 9:16 Editorial Cover",
+                "props": cover_props,
+            }
     else:
-        per_scene = round(max(1.5, total_dur / max(1, len(resolved_plates))), 2)
-        for idx, media_path in enumerate(resolved_plates):
-            scenes.append(
-                {
-                    "id": f"{reel['code'].lower()}-scene-{idx + 1}",
-                    "type": "broll-editorial",
-                    "durationInSeconds": per_scene,
-                    "media": media_path,
-                    "headline": reel["title"] if idx == 0 else f"{reel['code']} • {brand}",
-                }
-            )
+        raw_scenes = reel.get("scenes") or []
+        if raw_scenes:
+            total_w = sum(float(sc.get("weight") or 1.0) for sc in raw_scenes)
+            allocated = 0.0
+            for idx, sc in enumerate(raw_scenes):
+                if idx == len(raw_scenes) - 1:
+                    dur = round(max(1.5, total_dur - allocated), 2)
+                else:
+                    dur = round(
+                        max(1.5, (float(sc.get("weight") or 1.0) / total_w) * total_dur),
+                        2,
+                    )
+                    allocated += dur
+
+                plate_media = (
+                    resolve_plate_media_path(sc["archivePlate"], catalog_index)
+                    if sc.get("archivePlate")
+                    else resolved_plates[idx % len(resolved_plates)]
+                )
+                stype = sc["type"]
+                if stype == "hook-kinetic":
+                    s_obj: dict[str, Any] = {
+                        "id": sc["id"],
+                        "type": "hook-kinetic",
+                        "durationInSeconds": dur,
+                        "headline": sc["headline"],
+                    }
+                    for opt in ("eyebrow", "highlightText", "subheadline", "accentTag"):
+                        if sc.get(opt):
+                            s_obj[opt] = sc[opt]
+                    scenes.append(s_obj)
+                elif stype == "checklist-verdict":
+                    s_obj = {
+                        "id": sc["id"],
+                        "type": "checklist-verdict",
+                        "durationInSeconds": dur,
+                        "headline": sc["headline"],
+                        "items": sc.get("checklistItems")
+                        or [
+                            {
+                                "text": sc.get("subheadline") or sc["headline"],
+                                "verdict": "check",
+                            },
+                            {"text": f"{brand}.com", "verdict": "check"},
+                        ],
+                    }
+                    for opt in ("eyebrow", "verdictSummary"):
+                        if sc.get(opt):
+                            s_obj[opt] = sc[opt]
+                    scenes.append(s_obj)
+                elif stype == "cta-lockup":
+                    s_obj = {
+                        "id": sc["id"],
+                        "type": "cta-lockup",
+                        "durationInSeconds": dur,
+                        "headline": sc["headline"],
+                        "handleOrUrl": sc.get("handleOrUrl") or f"{brand}.com",
+                    }
+                    for opt in ("eyebrow", "subheadline", "phoneOrSecondary", "note"):
+                        if sc.get(opt):
+                            s_obj[opt] = sc[opt]
+                    scenes.append(s_obj)
+                else:
+                    s_obj = {
+                        "id": sc["id"],
+                        "type": "broll-editorial",
+                        "durationInSeconds": dur,
+                        "headline": sc["headline"],
+                        "media": plate_media,
+                    }
+                    if sc.get("kicker") or sc.get("eyebrow"):
+                        s_obj["kicker"] = sc.get("kicker") or sc.get("eyebrow")
+                    if sc.get("caption") or sc.get("subheadline"):
+                        s_obj["caption"] = sc.get("caption") or sc.get("subheadline")
+                    if sc.get("creditOrLocation"):
+                        s_obj["creditOrLocation"] = sc["creditOrLocation"]
+                    scenes.append(s_obj)
+        else:
+            per_scene = round(max(1.5, total_dur / max(1, len(resolved_plates))), 2)
+            for idx, media_path in enumerate(resolved_plates):
+                scenes.append(
+                    {
+                        "id": f"{reel['code'].lower()}-scene-{idx + 1}",
+                        "type": "broll-editorial",
+                        "durationInSeconds": per_scene,
+                        "media": media_path,
+                        "headline": reel["title"] if idx == 0 else f"{reel['code']} • {brand}",
+                    }
+                )
 
     aligned_captions = align_caption_cues_to_words(
         reel.get("captions") or [],
         words,
         duration_sec,
     )
+    audio_cfg: dict[str, Any] = {"voiceover": {"src": f"audio/{audio_filename}"}}
+    if is_signature_hybrid:
+        # executive_ambient_bgm.wav peak is -3.0 dBFS; -3.0 + (-19.0) = -22.0 dBFS exact ambient bed
+        audio_cfg["bgm"] = {
+            "src": "sfx/executive_ambient_bgm.wav",
+            "baseVolume": 1.0,
+            "duckingDb": -19.0,
+            "fadeInSec": 0.6,
+            "fadeOutSec": 1.0,
+        }
+
     motion_order: dict[str, Any] = {
         "orderId": reel["id"],
         "mode": "single-reel",
@@ -821,10 +1269,12 @@ def compile_motion_order_from_reel(
         "title": reel["title"],
         "caption": reel["socialCaption"],
         "platforms": reel.get("platforms") or ["instagram", "tiktok", "facebook", "linkedin"],
-        "audio": {"voiceover": {"src": f"audio/{audio_filename}"}},
+        "audio": audio_cfg,
         "captions": aligned_captions,
         "scenes": scenes,
     }
+    if compiled_cover is not None:
+        motion_order["cover"] = compiled_cover
     if division:
         motion_order["division"] = division
     if reel.get("suggestedSlot"):
@@ -874,15 +1324,20 @@ def process_single_reel(
     required_tokens = list(reel.get("requiredQaTokens") or [])
 
     if pre_supplied_wav is not None and pre_supplied_wav.exists():
-        trimmed_dur = trim_and_normalize_wav(pre_supplied_wav, final_wav_path)
-        words: list[dict[str, Any]] = []
-        if transcriber_mode != "none":
-            transcriber = ArabicTranscriber(
-                mode=transcriber_mode,
-                whisper_model_size=whisper_model_size,
-            )
-            aligned = transcriber.transcribe(final_wav_path, align_words=True)
-            words = aligned["words"]
+        with tempfile.TemporaryDirectory() as pre_tmp:
+            stage_wav = pathlib.Path(pre_tmp) / f"{base_stem}_stage.wav"
+            trim_leading_trailing_wav(pre_supplied_wav, stage_wav)
+            words: list[dict[str, Any]] = []
+            degasped = 0
+            if transcriber_mode != "none":
+                transcriber = ArabicTranscriber(
+                    mode=transcriber_mode,
+                    whisper_model_size=whisper_model_size,
+                )
+                aligned = transcriber.transcribe(stage_wav, align_words=True)
+                words = aligned["words"]
+                degasped = suppress_interword_breath_gasps(stage_wav, words)
+            trimmed_dur = normalize_voiceover_lufs(stage_wav, final_wav_path, target_lufs=-14.0)
         motion_order = compile_motion_order_from_reel(
             queue=queue,
             reel=reel,
@@ -897,7 +1352,8 @@ def process_single_reel(
             encoding="utf-8",
         )
         print(
-            f"[tts-align] reel={rcode} source=pre-supplied dur={trimmed_dur}s words={len(words)} fps=60 status=OK",
+            f"[tts-align] reel={rcode} source=pre-supplied dur={trimmed_dur}s words={len(words)} "
+            f"degasped={degasped} fps=60 status=OK",
             flush=True,
         )
         return 0
@@ -996,8 +1452,11 @@ def process_single_reel(
             )
             return EXIT_NEEDS_REVIEW
 
-        trimmed_dur = trim_and_normalize_wav(pathlib.Path(best["wavPath"]), final_wav_path)
-        tx_final = transcriber.transcribe(final_wav_path, align_words=True)
+        stage_wav = work_dir / f"{base_stem}_trimmed_stage.wav"
+        trim_leading_trailing_wav(pathlib.Path(best["wavPath"]), stage_wav)
+        tx_final = transcriber.transcribe(stage_wav, align_words=True)
+        degasped_gaps = suppress_interword_breath_gasps(stage_wav, tx_final["words"])
+        trimmed_dur = normalize_voiceover_lufs(stage_wav, final_wav_path, target_lufs=-14.0)
 
         motion_order = compile_motion_order_from_reel(
             queue=queue,
@@ -1022,6 +1481,7 @@ def process_single_reel(
                     "model": model_name,
                     "matchScore": best["matchScore"],
                     "wordsAligned": len(tx_final["words"]),
+                    "degaspedGaps": degasped_gaps,
                     "words": tx_final["words"],
                 },
                 ensure_ascii=False,
@@ -1032,7 +1492,7 @@ def process_single_reel(
         )
         print(
             f"[tts-align] reel={rcode} status=OK model={model_name} score={best['matchScore']:.4f} "
-            f"dur={trimmed_dur}s words={len(tx_final['words'])} fps=60",
+            f"dur={trimmed_dur}s words={len(tx_final['words'])} degasped={degasped_gaps} fps=60",
             flush=True,
         )
         return 0
@@ -1080,6 +1540,42 @@ def run_self_test() -> int:
     ]
     compiled = compile_motion_order_from_reel(q0, r0, "R01_motion-arch.wav", 9.2, fake_words, cat)
     assert compiled["fps"] == 60 and compiled["width"] == 1080 and compiled["height"] == 1920
+
+    # Verify 4-6 word phrase chunking + Signature Hybrid stage compilation
+    sig_reel = copy.deepcopy(r0)
+    sig_reel["signatureChapters"] = [
+        {
+            "id": "ch-01",
+            "chapterNumber": "01",
+            "surface": "dark",
+            "kind": "hook-plate",
+            "runningHead": "ملف الحوكمة",
+            "headline": "متى يصبح التبليغ نافذاً؟",
+            "archivePlate": sig_reel["visualPlates"][0],
+        },
+        {
+            "id": "ch-02",
+            "chapterNumber": "02",
+            "surface": "paper",
+            "kind": "swiss-diagram",
+            "runningHead": "العداد القانوني",
+            "headline": "مهلة خمسة أيام",
+            "diagram": {
+                "kind": "statutory-countdown",
+                "totalDays": 5,
+                "terminalTag": "تبليغ نافذ",
+                "sealStatusLabel": "مغلف مغلق",
+                "clockActiveLabel": "بدء المهلة",
+            },
+        },
+    ]
+    sig_compiled = compile_motion_order_from_reel(
+        q0, sig_reel, "R01_sig.wav", 12.0, fake_words, cat
+    )
+    assert sig_compiled["scenes"][0]["type"] == "signature-hybrid-reel"
+    assert sig_compiled["audio"]["bgm"]["duckingDb"] == -19.0
+    assert sig_compiled["cover"]["component"] == "built-in:signature-cover"
+    assert all(1 <= len(p["words"]) <= 6 for p in sig_compiled["scenes"][0]["wordPhrases"])
     print("[tts-align:self-test] PASS", flush=True)
     return 0
 

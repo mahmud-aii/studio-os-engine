@@ -110,20 +110,36 @@ export function extractOrderMediaPaths(engine, order) {
   } else if (engine === 'motion') {
     if (order.audio?.bgm?.src) paths.add(order.audio.bgm.src);
     if (order.audio?.voiceover?.src) paths.add(order.audio.voiceover.src);
-    if (order.cover?.props) collectNestedMediaStrings(order.cover.props, paths);
+    if (order.cover) collectNestedMediaStrings(order.cover, paths);
     for (const scene of order.scenes ?? []) {
       if (scene.media) paths.add(scene.media);
       if (scene.voiceover?.src) paths.add(scene.voiceover.src);
       if (scene.props) collectNestedMediaStrings(scene.props, paths);
+      if (scene.type === 'signature-hybrid-reel' || scene.type === 'signature-cover') {
+        collectNestedMediaStrings(scene, paths);
+        if (scene.type === 'signature-hybrid-reel' && scene.foley?.enabled !== false) {
+          paths.add('sfx/cotton_page_turn.wav');
+          paths.add('sfx/swiss_escapement_tick.wav');
+          paths.add('sfx/brass_legal_seal.wav');
+        }
+      }
     }
     for (const reel of order.reels ?? []) {
       if (reel.audio?.bgm?.src) paths.add(reel.audio.bgm.src);
       if (reel.audio?.voiceover?.src) paths.add(reel.audio.voiceover.src);
-      if (reel.cover?.props) collectNestedMediaStrings(reel.cover.props, paths);
+      if (reel.cover) collectNestedMediaStrings(reel.cover, paths);
       for (const scene of reel.scenes ?? []) {
         if (scene.media) paths.add(scene.media);
         if (scene.voiceover?.src) paths.add(scene.voiceover.src);
         if (scene.props) collectNestedMediaStrings(scene.props, paths);
+        if (scene.type === 'signature-hybrid-reel' || scene.type === 'signature-cover') {
+          collectNestedMediaStrings(scene, paths);
+          if (scene.type === 'signature-hybrid-reel' && scene.foley?.enabled !== false) {
+            paths.add('sfx/cotton_page_turn.wav');
+            paths.add('sfx/swiss_escapement_tick.wav');
+            paths.add('sfx/brass_legal_seal.wav');
+          }
+        }
       }
     }
   }
@@ -210,6 +226,9 @@ export async function validateOrderForEngine(engine) {
 
   if (engine === 'motion') {
     const checkComponent = async (compName, label) => {
+      if (String(compName).startsWith('built-in:')) {
+        return;
+      }
       const compPath = path.join(activeDir, compName);
       if (!(await fileExists(compPath))) {
         throw new Error(`${label} component missing: ${compPath}`);

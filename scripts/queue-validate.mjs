@@ -145,7 +145,122 @@ export function dryCompileMotionOrders(queue, catalogIndex, tokens) {
     const simulatedDuration = 22.0;
 
     let scenes = [];
-    if (Array.isArray(reel.scenes) && reel.scenes.length > 0) {
+    let compiledCover = undefined;
+    const isSignatureHybrid =
+      Array.isArray(reel.signatureChapters) && reel.signatureChapters.length > 0;
+
+    if (isSignatureHybrid) {
+      const totalWeight = reel.signatureChapters.reduce(
+        (acc, ch) => acc + (ch.weight || 1),
+        0
+      );
+      let cursorSec = 0;
+      const chapters = reel.signatureChapters.map((ch, idx) => {
+        const dur =
+          idx === reel.signatureChapters.length - 1
+            ? Math.max(1.5, Number((simulatedDuration - cursorSec).toFixed(2)))
+            : Math.max(1.5, Number((((ch.weight || 1) / totalWeight) * simulatedDuration).toFixed(2)));
+        const startSec = Number(cursorSec.toFixed(2));
+        const endSec = Number((cursorSec + dur).toFixed(2));
+        cursorSec = endSec;
+
+        let resolvedPlate = undefined;
+        if (ch.archivePlate) {
+          const rp = resolvePlateToMediaPath(ch.archivePlate, catalogIndex);
+          if (!rp) {
+            throw new Error(
+              `Unknown chapter archivePlate "${ch.archivePlate}" in reel "${reel.code}" chapter "${ch.id}"`
+            );
+          }
+          resolvedPlate = rp.mediaPath;
+        }
+
+        const out = {
+          id: ch.id,
+          chapterNumber: ch.chapterNumber,
+          surface: ch.surface,
+          kind: ch.kind,
+          startSec,
+          endSec,
+          runningHead: ch.runningHead,
+          headline: ch.headline,
+        };
+        if (ch.tickIndex) out.tickIndex = ch.tickIndex;
+        if (ch.transition) out.transition = ch.transition;
+        if (ch.eyebrow) out.eyebrow = ch.eyebrow;
+        if (ch.highlightText) out.highlightText = ch.highlightText;
+        if (ch.subheadline) out.subheadline = ch.subheadline;
+        if (ch.monocleStrip) out.monocleStrip = ch.monocleStrip;
+        if (resolvedPlate) out.plate = resolvedPlate;
+        if (ch.objectPosition) out.objectPosition = ch.objectPosition;
+        if (ch.diagram) out.diagram = ch.diagram;
+        if (ch.protocolItems) out.protocolItems = ch.protocolItems;
+        if (ch.authorityLine) out.authorityLine = ch.authorityLine;
+        if (ch.handleOrUrl) out.handleOrUrl = ch.handleOrUrl;
+        if (ch.phoneOrSecondary) out.phoneOrSecondary = ch.phoneOrSecondary;
+        return out;
+      });
+
+      const qaCheckpoints = chapters.map((ch) => ({
+        id: `${reel.code.toLowerCase()}-${ch.id}`,
+        atSecond: Number(((ch.startSec + ch.endSec) / 2).toFixed(2)),
+        label: `Ch ${ch.chapterNumber} (${ch.surface})`,
+      }));
+
+      scenes = [
+        {
+          id: `${reel.code.toLowerCase()}-signature`,
+          type: 'signature-hybrid-reel',
+          durationInSeconds: simulatedDuration,
+          reelCode: reel.code,
+          totalChaptersLabel: `/ ${String(chapters.length).padStart(2, '0')}`,
+          qaCheckpoints,
+          chapters,
+          foley: {
+            enabled: true,
+            foleyDb: -19,
+          },
+        },
+      ];
+
+      const coverSrc = reel.signatureCover;
+      const firstHook = chapters[0];
+      const coverPlate = coverSrc?.archivePlate
+        ? resolvePlateToMediaPath(coverSrc.archivePlate, catalogIndex)?.mediaPath
+        : firstHook.plate || resolvedPlates[0];
+      if (coverSrc?.archivePlate && !coverPlate) {
+        throw new Error(
+          `Unknown signatureCover archivePlate "${coverSrc.archivePlate}" in reel "${reel.code}"`
+        );
+      }
+      if (coverPlate) {
+        compiledCover = {
+          component: 'built-in:signature-cover',
+          label: `[${reel.code}] 9:16 Editorial Cover`,
+          props: {
+            reelCode: reel.code,
+            seriesLabel: coverSrc?.seriesLabel || '/ 2026',
+            surface: coverSrc?.surface || 'dark',
+            runningHead: coverSrc?.runningHead || firstHook.runningHead,
+            ...(coverSrc?.eyebrow || firstHook.eyebrow
+              ? { eyebrow: coverSrc?.eyebrow || firstHook.eyebrow }
+              : {}),
+            headline: coverSrc?.headline || firstHook.headline,
+            ...(coverSrc?.highlightText || firstHook.highlightText
+              ? { highlightText: coverSrc?.highlightText || firstHook.highlightText }
+              : {}),
+            ...(coverSrc?.monocleStrip || firstHook.monocleStrip
+              ? { monocleStrip: coverSrc?.monocleStrip || firstHook.monocleStrip }
+              : {}),
+            plate: coverPlate,
+            objectPosition: coverSrc?.objectPosition || firstHook.objectPosition || 'center 58%',
+            ...(coverSrc?.authorityLine ? { authorityLine: coverSrc.authorityLine } : {}),
+            ...(coverSrc?.handleOrUrl ? { handleOrUrl: coverSrc.handleOrUrl } : {}),
+            ...(coverSrc?.phoneOrSecondary ? { phoneOrSecondary: coverSrc.phoneOrSecondary } : {}),
+          },
+        };
+      }
+    } else if (Array.isArray(reel.scenes) && reel.scenes.length > 0) {
       const totalWeight = reel.scenes.reduce((acc, sc) => acc + (sc.weight || 1), 0);
       scenes = reel.scenes.map((sc, idx) => {
         const dur = Number((((sc.weight || 1) / totalWeight) * simulatedDuration).toFixed(2));
@@ -260,7 +375,19 @@ export function dryCompileMotionOrders(queue, catalogIndex, tokens) {
       title: reel.title,
       caption: reel.socialCaption,
       platforms: reel.platforms || ['instagram', 'tiktok', 'facebook', 'linkedin'],
+      ...(compiledCover ? { cover: compiledCover } : {}),
       audio: {
+        ...(isSignatureHybrid
+          ? {
+              bgm: {
+                src: 'sfx/executive_ambient_bgm.wav',
+                baseVolume: 1.0,
+                duckingDb: -19.0,
+                fadeInSec: 0.6,
+                fadeOutSec: 1.0,
+              },
+            }
+          : {}),
         voiceover: {
           src: `audio/${audioBase}`,
         },

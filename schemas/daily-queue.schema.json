@@ -345,6 +345,129 @@
         "note": { "type": "string" }
       }
     },
+    "statutoryCountdownDiagram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "terminalTag", "sealStatusLabel", "clockActiveLabel"],
+      "properties": {
+        "kind": { "type": "string", "const": "statutory-countdown" },
+        "totalDays": { "type": "integer", "minimum": 2, "maximum": 10 },
+        "dayPrefix": { "type": "string", "minLength": 1 },
+        "terminalTag": { "type": "string", "minLength": 1 },
+        "sealStatusLabel": { "type": "string", "minLength": 1 },
+        "clockActiveLabel": { "type": "string", "minLength": 1 },
+        "footnote": { "type": "string" }
+      }
+    },
+    "horizonAlignmentDiagram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "baseSegmentLabel", "bufferSegmentLabel", "datumLabel", "tracks"],
+      "properties": {
+        "kind": { "type": "string", "const": "horizon-alignment" },
+        "baseSegmentLabel": { "type": "string", "minLength": 1 },
+        "bufferSegmentLabel": { "type": "string", "minLength": 1 },
+        "datumLabel": { "type": "string", "minLength": 1 },
+        "tracks": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "baseRatio", "bufferRatio", "status", "verdictTag"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1 },
+              "sublabel": { "type": "string" },
+              "baseRatio": { "type": "number", "minimum": 0.1, "maximum": 1 },
+              "bufferRatio": { "type": "number", "minimum": 0, "maximum": 0.5 },
+              "status": { "type": "string", "enum": ["compliant", "truncated"] },
+              "verdictTag": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "footnote": { "type": "string" }
+      }
+    },
+    "signatureChapterBlueprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "chapterNumber", "surface", "kind", "runningHead", "headline"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "chapterNumber": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "surface": { "type": "string", "enum": ["dark", "paper"] },
+        "kind": {
+          "type": "string",
+          "enum": ["hook-plate", "swiss-diagram", "protocol-plate", "closing-folio"]
+        },
+        "weight": { "type": "number", "minimum": 0.1, "maximum": 10 },
+        "anchorToken": { "type": "string", "minLength": 2 },
+        "tickIndex": { "type": "integer", "minimum": 1, "maximum": 24 },
+        "runningHead": { "type": "string", "minLength": 1 },
+        "transition": { "type": "string", "enum": ["shutter", "optical-defocus"] },
+        "eyebrow": { "type": "string" },
+        "headline": { "type": "string", "minLength": 1 },
+        "highlightText": { "type": "string" },
+        "subheadline": { "type": "string" },
+        "monocleStrip": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "archivePlate": { "$ref": "#/$defs/plateRef" },
+        "objectPosition": { "type": "string" },
+        "diagram": {
+          "oneOf": [
+            { "$ref": "#/$defs/statutoryCountdownDiagram" },
+            { "$ref": "#/$defs/horizonAlignmentDiagram" }
+          ]
+        },
+        "protocolItems": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "verdict"],
+            "properties": {
+              "text": { "type": "string", "minLength": 1 },
+              "verdict": { "type": "string", "enum": ["check", "cross"] },
+              "tag": { "type": "string" }
+            }
+          }
+        },
+        "authorityLine": { "type": "string" },
+        "handleOrUrl": { "type": "string" },
+        "phoneOrSecondary": { "type": "string" }
+      }
+    },
+    "signatureCoverBlueprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runningHead", "headline", "archivePlate"],
+      "properties": {
+        "surface": { "type": "string", "enum": ["dark", "paper"] },
+        "seriesLabel": { "type": "string" },
+        "runningHead": { "type": "string", "minLength": 1 },
+        "eyebrow": { "type": "string" },
+        "headline": { "type": "string", "minLength": 1 },
+        "highlightText": { "type": "string" },
+        "monocleStrip": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "archivePlate": { "$ref": "#/$defs/plateRef" },
+        "objectPosition": { "type": "string" },
+        "authorityLine": { "type": "string" },
+        "handleOrUrl": { "type": "string" },
+        "phoneOrSecondary": { "type": "string" }
+      }
+    },
     "motionReelOrder": {
       "type": "object",
       "additionalProperties": false,
@@ -424,6 +547,15 @@
           "minItems": 1,
           "maxItems": 8,
           "items": { "$ref": "#/$defs/reelSceneBlueprint" }
+        },
+        "signatureChapters": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/signatureChapterBlueprint" }
+        },
+        "signatureCover": {
+          "$ref": "#/$defs/signatureCoverBlueprint"
         },
         "captions": {
           "type": "array",

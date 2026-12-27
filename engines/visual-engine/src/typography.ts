@@ -1,4 +1,9 @@
-import { buildFontStack, scriptForLocale } from '@studio-os/shared-fonts';
+import {
+  ARABIC_FONT_FEATURE_SETTINGS,
+  buildFontStack,
+  sanitizeArabicOpenTypeShaping,
+  scriptForLocale,
+} from '@studio-os/shared-fonts';
 import type { Direction, Palette, ResolvedBrandContext, ThemeVariant } from './types.js';
 
 export function escapeHtml(raw: string): string {
@@ -114,7 +119,7 @@ const LTR_ATOM = [
   'https?:\\/\\/[^\\s<>().,;:!?،؛؟]+(?:[.,;:!?][^\\s<>().,;:!?،؛؟]+)*',
   '(?:[\\p{Script=Latin}\\p{M}0-9\\-]+\\.)+[\\p{Script=Latin}\\p{M}]{2,}(?:\\/[^\\s<>().,;:!?،؛؟]+(?:[.,;:!?][^\\s<>().,;:!?،؛؟]+)*)?',
   '(?:(?:<=|>=)\\s*|[<>~≈])?[$€£₺+]?[+\\-]?\\d+(?:[.,:/+\\-\u2013×x][\\p{Script=Latin}\\p{M}0-9]+)*(?:%\\+*|\\++|\\p{Script=Latin}[\\p{Script=Latin}\\p{M}0-9]*)?',
-  "\\p{Script=Latin}[\\p{Script=Latin}\\p{M}0-9]*(?:['’._:/+\\-\u2013×x][\\p{Script=Latin}\\p{M}0-9]+)*\\+*",
+  "\\p{Script=Latin}[\\p{Script=Latin}\\p{M}0-9]*(?:['’._:/+\\-\u2013×x][\\p{Script=Latin}\\p{M}0-9]+)*\\.?\\+*",
 ].join('|');
 
 const LTR_SPAN_REGEX = new RegExp(
@@ -127,7 +132,8 @@ function formatPlainBidiSegment(
   direction: Direction,
   bdiChunks: string[]
 ): string {
-  const parts = segment.split(/\uE000(\d+)\uE001/g);
+  const shapedSegment = sanitizeArabicOpenTypeShaping(segment);
+  const parts = shapedSegment.split(/\uE000(\d+)\uE001/g);
   let out = '';
 
   for (let i = 0; i < parts.length; i++) {
@@ -170,7 +176,7 @@ export function formatBidiText(text: string, direction: Direction): string {
   if (!text) return '';
 
   const bdiChunks: string[] = [];
-  const tokenized = text
+  const tokenized = sanitizeArabicOpenTypeShaping(text)
     .replace(/<bdi(?:\s+dir=(?:"ltr"|'ltr'))?>([\s\S]*?)<\/bdi>/gi, (_m, inner: string) => {
       const idx = bdiChunks.push(inner) - 1;
       return `\uE000${idx}\uE001`;
@@ -319,7 +325,8 @@ export function buildBaseStyles(
       .studio-root {
         font-family: var(--font-body);
         letter-spacing: var(--letter-spacing);
-        font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+        font-variant-ligatures: no-common-ligatures no-discretionary-ligatures;
+        font-feature-settings: ${ARABIC_FONT_FEATURE_SETTINGS};
         font-kerning: normal;
         font-synthesis: none;
       }
@@ -337,8 +344,9 @@ export function buildBaseStyles(
         letter-spacing: var(--tracking-label);
       }
       .studio-mono {
-        font-family: var(--font-mono);
-        letter-spacing: 0.04em;
+        font-family: var(--font-latin-display), var(--font-mono);
+        font-variant-numeric: lining-nums tabular-nums;
+        letter-spacing: 0.02em;
         direction: ltr;
         unicode-bidi: isolate;
       }
@@ -370,6 +378,8 @@ export function buildBaseStyles(
       [dir="rtl"] blockquote:not(.studio-mono):not(.latin-num) {
         letter-spacing: 0px !important;
         font-synthesis: none !important;
+        font-variant-ligatures: no-common-ligatures no-discretionary-ligatures;
+        font-feature-settings: ${ARABIC_FONT_FEATURE_SETTINGS};
         -webkit-text-stroke: 0px !important;
         font-kerning: normal;
       }

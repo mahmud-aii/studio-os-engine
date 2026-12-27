@@ -1,5 +1,9 @@
 import React from 'react';
 import CustomOrderScene from '@active-custom-scene';
+import {
+  SignatureCoverPoster,
+  SignatureHybridReelStage,
+} from '../editorial/SignatureHybridReelStage.js';
 import type { MotionTheme } from '../text-helpers.js';
 import type { MotionScene, ResolvedMotionBrand } from '../types.js';
 import { BentoFeaturesScene } from './BentoFeaturesScene.js';
@@ -48,6 +52,10 @@ export function RenderScene({
     case 'cta-lockup':
     case 'cta':
       return React.createElement(CtaScene, { scene, brand, theme });
+    case 'signature-hybrid-reel':
+      return React.createElement(SignatureHybridReelStage, { scene, brand });
+    case 'signature-cover':
+      return React.createElement(SignatureCoverPoster, { scene, brand });
     case 'custom': {
       const Comp = CustomOrderScene as React.ComponentType<{
         scene: typeof scene;
@@ -58,3 +66,4 @@ export function RenderScene({
     }
   }
 }
+
